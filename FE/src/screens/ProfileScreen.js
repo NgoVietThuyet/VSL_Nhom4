@@ -16,6 +16,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
 import { apiGetMe, apiGetDashboard, clearAuth, getCurrentUser } from '../api/apiClient';
 import Touchable from '../components/Touchable';
+import { resetToLogin } from '../navigation/navigationRef';
+import { confirmAction } from '../utils/notify';
 
 export default function ProfileScreen({ navigation }) {
   const [profile, setProfile] = useState(getCurrentUser());
@@ -47,17 +49,10 @@ export default function ProfileScreen({ navigation }) {
   );
 
   const handleLogout = () => {
-    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Đăng xuất',
-        style: 'destructive',
-        onPress: () => {
-          clearAuth();
-          navigation.replace('Login');
-        },
-      },
-    ]);
+    confirmAction('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', 'Đăng xuất', () => {
+      clearAuth();
+      resetToLogin();
+    });
   };
 
   // Map profile fields safely

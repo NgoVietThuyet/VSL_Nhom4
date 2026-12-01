@@ -74,6 +74,12 @@ export const clearAuth = () => {
   currentUser = null;
 };
 
+// Gọi khi Backend trả 401 cho request đang mang token (phiên hết hạn / tài khoản bị khóa)
+let unauthorizedHandler = null;
+export const setUnauthorizedHandler = (fn) => {
+  unauthorizedHandler = fn;
+};
+
 // Hàm gửi request tiện ích với cơ chế tự động tìm máy chủ Backend
 async function request(endpoint, options = {}) {
   const candidates = activeBaseUrl ? [activeBaseUrl] : getCandidateBaseUrls();
@@ -118,6 +124,11 @@ async function request(endpoint, options = {}) {
       if (!response.ok) {
         // Lỗi từ Backend (400, 401, 403, 500) -> URL này kết nối được
         activeBaseUrl = base;
+        if (response.status === 401 && currentToken && !endpoint.startsWith('/auth/login')) {
+          clearAuth();
+          if (unauthorizedHandler) unauthorizedHandler();
+          throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        }
         const errorMessage = data?.message || `Lỗi HTTP ${response.status}`;
         throw new Error(errorMessage);
       }

@@ -8,3 +8,15 @@ export function notify(title, message = '') {
   }
   Alert.alert(title, message);
 }
+
+// Hộp xác nhận chạy được cả web (window.confirm) lẫn điện thoại (Alert có 2 nút)
+export function confirmAction(title, message, confirmLabel, onConfirm) {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.confirm(message ? `${title}\n\n${message}` : title)) onConfirm();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Hủy', style: 'cancel' },
+    { text: confirmLabel, style: 'destructive', onPress: onConfirm },
+  ]);
+}

@@ -55,13 +55,8 @@ export default function LoginScreen({ navigation }) {
         >
         {/* Header App Bar */}
         <View style={styles.topBar}>
-          <Touchable
-            style={styles.backButton}
-            onPress={() => navigation.canGoBack() && navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialIcons name="arrow-back" size={24} color={COLORS.onSurface} />
-          </Touchable>
+          {/* Giữ chỗ để tiêu đề nằm giữa (Đăng nhập là màn hình gốc, không có nút quay lại) */}
+          <View style={styles.topBarSpacer} />
           <Text style={styles.topTitle}>Đăng Nhập</Text>
           <View style={styles.userIconBadge}>
             <MaterialIcons name="person" size={18} color={COLORS.onPrimary} />
@@ -157,12 +152,6 @@ export default function LoginScreen({ navigation }) {
               />
               <Text style={styles.rememberText}>Ghi nhớ tôi</Text>
             </Touchable>
-
-            <Touchable
-              onPress={() => notify('Quên mật khẩu', 'Vui lòng kiểm tra email để đặt lại mật khẩu.')}
-            >
-              <Text style={styles.forgotText}>Quên mật khẩu?</Text>
-            </Touchable>
           </View>
 
           {/* Submit Button */}
@@ -182,43 +171,6 @@ export default function LoginScreen({ navigation }) {
             )}
           </Touchable>
 
-          {/* Divider */}
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>Hoặc tiếp tục với</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Alternative Logins */}
-          <View style={styles.socialRow}>
-            <Touchable
-              style={styles.socialButton}
-              onPress={handleLogin}
-              activeOpacity={0.8}
-            >
-              <MaterialIcons name="fingerprint" size={24} color={COLORS.primary} />
-              <Text style={styles.socialButtonText}>Sinh trắc học</Text>
-            </Touchable>
-
-            <Touchable
-              style={styles.socialButton}
-              onPress={handleLogin}
-              activeOpacity={0.8}
-            >
-              <MaterialIcons name="g-mobiledata" size={28} color={COLORS.secondaryContainer} />
-              <Text style={styles.socialButtonText}>Google</Text>
-            </Touchable>
-          </View>
-
-          {/* Demo Direct Access */}
-          <Touchable
-            style={styles.demoButton}
-            onPress={handleLogin}
-            activeOpacity={0.8}
-          >
-            <MaterialIcons name="bolt" size={20} color={COLORS.tertiary} />
-            <Text style={styles.demoButtonText}>Trải nghiệm nhanh (Khách)</Text>
-          </Touchable>
         </View>
 
         {/* Footer */}
@@ -247,13 +199,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.md,
   },
-  backButton: {
+  topBarSpacer: {
     width: TOUCH.min,
     height: TOUCH.min,
-    borderRadius: RADIUS.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.surfaceContainerLow,
   },
   topTitle: {
     fontSize: 18,
@@ -385,11 +333,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.onSurfaceVariant,
   },
-  forgotText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
   loginButton: {
     height: 52,
     backgroundColor: COLORS.primary,
@@ -406,58 +349,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.onPrimary,
     letterSpacing: 0.5,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: SPACING.sm,
-    gap: SPACING.md,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.surfaceContainerHigh,
-  },
-  dividerText: {
-    fontSize: 12,
-    color: COLORS.outline,
-  },
-  socialRow: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  socialButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceContainerHigh,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    ...SHADOWS.sm,
-  },
-  socialButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.onSurface,
-  },
-  demoButton: {
-    height: 44,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceContainerLow,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  demoButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.tertiary,
   },
   footer: {
     flexDirection: 'row',
