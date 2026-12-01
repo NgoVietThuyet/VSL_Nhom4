@@ -33,6 +33,14 @@
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép VietSign truy cập thư viện ảnh để đổi ảnh đại diện.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ]
   }

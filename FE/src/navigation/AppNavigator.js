@@ -22,6 +22,7 @@ import SignDetailScreen from '../screens/SignDetailScreen';
 import AICameraScreen from '../screens/AICameraScreen';
 import QuizScreen from '../screens/QuizScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import EditProfileScreen from '../screens/EditProfileScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -143,6 +144,7 @@ const ProtectedLessonDetail = requireAuth(LessonDetailScreen);
 const ProtectedSignDetail = requireAuth(SignDetailScreen);
 const ProtectedAICamera = requireAuth(AICameraScreen);
 const ProtectedQuiz = requireAuth(QuizScreen);
+const ProtectedEditProfile = requireAuth(EditProfileScreen);
 
 export default function AppNavigator() {
   // Backend trả 401 cho một request có token -> phiên hết hạn, quay về Đăng nhập
@@ -172,6 +174,7 @@ export default function AppNavigator() {
           options={{ animation: 'fade' }}
         />
         <Stack.Screen name="Quiz" component={ProtectedQuiz} />
+        <Stack.Screen name="EditProfile" component={ProtectedEditProfile} />
       </Stack.Navigator>
     </NavigationContainer>
   );

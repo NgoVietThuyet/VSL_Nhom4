@@ -43,6 +43,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final UserMapper userMapper;
     private final TopicMapper topicMapper;
     private final SignMapper signMapper;
+    private final com.example.demo.service.LearningStreakService learningStreakService;
 
     @Override
     @Transactional(readOnly = true)
@@ -97,7 +98,7 @@ public class DashboardServiceImpl implements DashboardService {
                 .build();
 
         return DashboardResponse.builder()
-                .user(userMapper.toUserResponse(user))
+                .user(withLiveStreak(userMapper.toUserResponse(user), userId))
                 .courseOverview(overview)
                 .currentTopic(currentTopic != null ? topicMapper.toTopicResponse(currentTopic) : null)
                 .currentTopicCompletedSigns(topicMasteredSigns)
@@ -126,5 +127,12 @@ public class DashboardServiceImpl implements DashboardService {
         if (lv == 2) return "Cơ bản";
         if (lv == 3) return "Trung cấp";
         return "Nâng cao";
+    }
+
+    // Chuỗi ngày học tính từ hoạt động thực tế (cột streak_days chỉ là bản lưu)
+    private com.example.demo.dto.response.user.UserResponse withLiveStreak(
+            com.example.demo.dto.response.user.UserResponse res, Long userId) {
+        if (res != null) res.setStreakDays(learningStreakService.currentStreak(userId));
+        return res;
     }
 }
