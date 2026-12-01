@@ -22,10 +22,23 @@ public class QuizSetController {
 
     private final QuizSetService quizService;
 
+    private static String emailOf(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken) ? authentication.getName() : null;
+    }
+
     @GetMapping
-    @Operation(summary = "Danh sách bộ đề đã xuất bản")
-    public ResponseEntity<CommonResponse<List<Map<String, Object>>>> list() {
-        return ResponseEntity.ok(CommonResponse.success(quizService.listPublished(), "Lấy danh sách quiz thành công"));
+    @Operation(summary = "Danh sách bộ đề đã xuất bản (kèm điểm cao nhất của tôi nếu đã đăng nhập)")
+    public ResponseEntity<CommonResponse<List<Map<String, Object>>>> list(Authentication authentication) {
+        return ResponseEntity.ok(CommonResponse.success(
+                quizService.listPublished(emailOf(authentication)), "Lấy danh sách quiz thành công"));
+    }
+
+    @GetMapping("/history")
+    @Operation(summary = "Lịch sử làm bộ đề của tôi (30 lượt gần nhất, cần đăng nhập)")
+    public ResponseEntity<CommonResponse<List<Map<String, Object>>>> history(Authentication authentication) {
+        return ResponseEntity.ok(CommonResponse.success(
+                quizService.myHistory(emailOf(authentication)), "Lấy lịch sử làm bài thành công"));
     }
 
     @GetMapping("/{id}")

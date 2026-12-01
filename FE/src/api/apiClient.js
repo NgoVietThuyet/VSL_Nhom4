@@ -363,6 +363,12 @@ export async function apiCheckQuizAnswer(quizId, questionId, optionId) {
   return res?.data;
 }
 
+// Lịch sử làm bộ đề của tôi (30 lượt gần nhất)
+export async function apiGetQuizHistoryMine() {
+  const res = await request('/quiz-sets/history', { method: 'GET' });
+  return res?.data || [];
+}
+
 // answers: [{ questionId, optionId }]; BE chấm điểm và lưu lượt làm bài nếu đã đăng nhập
 export async function apiSubmitQuiz(quizId, answers, startedAt) {
   const res = await request(`/quiz-sets/${quizId}/submit`, {

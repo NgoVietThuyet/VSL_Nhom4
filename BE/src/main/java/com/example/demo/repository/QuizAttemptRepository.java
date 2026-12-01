@@ -25,6 +25,15 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
                     + " and q.quiz is not null and q.score >= q.quiz.passScore")
     long countPassedQuizzes(@org.springframework.data.repository.query.Param("userId") Long userId);
 
+    // Kết quả của một học viên theo từng bộ đề: [quizId, số lượt, điểm cao nhất]
+    @org.springframework.data.jpa.repository.Query(
+            "select q.quiz.quizId, count(q), max(q.score) from QuizAttempt q"
+                    + " where q.user.userId = :userId and q.quiz is not null group by q.quiz.quizId")
+    List<Object[]> myStatsByQuiz(@org.springframework.data.repository.query.Param("userId") Long userId);
+
+    // Lịch sử làm bộ đề của một học viên, mới nhất trước
+    List<QuizAttempt> findTop30ByUser_UserIdAndQuizIsNotNullOrderByCompletedAtDesc(Long userId);
+
     // Mỗi phần tử: [quizId, số lượt, điểm trung bình]
     @org.springframework.data.jpa.repository.Query(
             "select q.quiz.quizId, count(q), avg(q.score) from QuizAttempt q where q.quiz is not null group by q.quiz.quizId")

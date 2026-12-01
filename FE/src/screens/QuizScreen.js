@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   Image,
-  Alert,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
@@ -23,7 +22,10 @@ import {
   apiGetQuiz,
   apiCheckQuizAnswer,
   apiSubmitQuiz,
+  apiGetQuizHistoryMine,
 } from '../api/apiClient';
+import VideoPlayer from '../components/VideoPlayer';
+import { notify, confirmAction } from '../utils/notify';
 import { mapSign, mapQuizSummary, mapQuizQuestion } from '../api/mappers';
 import Touchable from '../components/Touchable';
 
@@ -54,6 +56,14 @@ function localIso(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+const formatDateTime = (value) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+
 const formatTime = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 // Sinh câu hỏi trắc nghiệm từ danh sách ký hiệu thật: xem ký hiệu -> chọn nghĩa đúng
@@ -81,8 +91,16 @@ function buildQuestions(signs) {
     });
 }
 
-export default function QuizScreen({ navigation }) {
-  // 'list' = chọn bộ đề, 'play' = đang làm, 'done' = kết quả
+export default function QuizScreen({ navigation, route }) {
+  // Mở từ màn Chủ đề: chỉ hiện bộ đề của chủ đề đó (bấm "Xem tất cả" để bỏ lọc)
+  const routeTopicId = route?.params?.topicId ?? null;
+  const routeTopicName = route?.params?.topicName || '';
+  const [topicFilter, setTopicFilter] = useState(routeTopicId);
+  const autoStartedRef = useRef(false);
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  // 'list' = chọn bộ đề, 'play' = đang làm, 'done' = kết quả, 'history' = lịch sử
   const [mode, setMode] = useState('list');
   const [quizzes, setQuizzes] = useState([]);
   const [listLoading, setListLoading] = useState(true);
@@ -122,6 +140,28 @@ export default function QuizScreen({ navigation }) {
     }
   }, []);
 
+  const visibleQuizzes = topicFilter != null ? quizzes.filter((q) => q.topicId === topicFilter) : quizzes;
+
+  useEffect(() => {
+    if (autoStartedRef.current || routeTopicId == null || listLoading || mode !== 'list') return;
+    autoStartedRef.current = true;
+    const ofTopic = quizzes.filter((q) => q.topicId === routeTopicId);
+    if (ofTopic.length === 1) startQuiz(ofTopic[0]);
+  }, [listLoading, quizzes, routeTopicId, mode]);
+
+  const openHistory = async () => {
+    setMode('history');
+    setHistoryLoading(true);
+    try {
+      setHistory(await apiGetQuizHistoryMine());
+    } catch (err) {
+      notify('Không tải được lịch sử', err.message);
+      setHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   // Mỗi lần mở màn hình Quiz ở chế độ danh sách -> lấy bộ đề mới nhất admin vừa xuất bản
   useFocusEffect(
     useCallback(() => {
@@ -149,7 +189,7 @@ export default function QuizScreen({ navigation }) {
       const data = await apiGetQuiz(summary.quizId);
       const qs = (data?.questions || []).map(mapQuizQuestion);
       if (!qs.length) {
-        Alert.alert('Bộ đề trống', 'Bộ đề này chưa có câu hỏi.');
+        notify('Bộ đề trống', 'Bộ đề này chưa có câu hỏi.');
         return;
       }
       resetPlayState();
@@ -158,7 +198,7 @@ export default function QuizScreen({ navigation }) {
       setTimeLeft(data.timeLimitSec || null);
       setMode('play');
     } catch (err) {
-      Alert.alert('Không mở được bộ đề', err.message);
+      notify('Không mở được bộ đề', err.message);
     } finally {
       setStarting(false);
     }
@@ -176,7 +216,7 @@ export default function QuizScreen({ navigation }) {
       }
       const qs = buildQuestions(signs);
       if (!qs.length) {
-        Alert.alert('Chưa đủ dữ liệu', 'Chưa có đủ ký hiệu để tạo bài Quiz.');
+        notify('Chưa đủ dữ liệu', 'Chưa có đủ ký hiệu để tạo bài Quiz.');
         return;
       }
       resetPlayState();
@@ -185,7 +225,7 @@ export default function QuizScreen({ navigation }) {
       setTimeLeft(null);
       setMode('play');
     } catch (err) {
-      Alert.alert('Không tạo được Quiz', err.message);
+      notify('Không tạo được Quiz', err.message);
     } finally {
       setStarting(false);
     }
@@ -253,7 +293,7 @@ export default function QuizScreen({ navigation }) {
   useEffect(() => {
     if (mode !== 'play' || timeLeft == null) return undefined;
     if (timeLeft <= 0) {
-      Alert.alert('Hết giờ', 'Bài làm của bạn đã được nộp.');
+      notify('Hết giờ', 'Bài làm của bạn đã được nộp.');
       finish();
       return undefined;
     }
@@ -291,7 +331,7 @@ export default function QuizScreen({ navigation }) {
       r.isCorrect ? feedback.success() : feedback.error();
     } catch (err) {
       setSelectedOption(null);
-      Alert.alert('Không kiểm tra được đáp án', err.message);
+      notify('Không kiểm tra được đáp án', err.message);
     } finally {
       setChecking(false);
     }
@@ -327,10 +367,7 @@ export default function QuizScreen({ navigation }) {
       backToList();
       return;
     }
-    Alert.alert('Thoát bài Quiz?', 'Kết quả bài đang làm sẽ không được lưu.', [
-      { text: 'Làm tiếp', style: 'cancel' },
-      { text: 'Thoát', style: 'destructive', onPress: backToList },
-    ]);
+    confirmAction('Thoát bài Quiz?', 'Kết quả bài đang làm sẽ không được lưu.', 'Thoát', backToList);
   };
 
   // ───────────────────────── Danh sách bộ đề ─────────────────────────
@@ -343,8 +380,30 @@ export default function QuizScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadQuizzes(true)} />}
         >
-          <Text style={styles.listHeading}>Chọn bộ đề</Text>
-          <Text style={styles.listSub}>Các bộ đề do giáo viên soạn, cập nhật liên tục.</Text>
+          <View style={styles.listHeadRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.listHeading}>Chọn bộ đề</Text>
+              <Text style={styles.listSub}>Các bộ đề do giáo viên soạn, cập nhật liên tục.</Text>
+            </View>
+            <Touchable style={styles.historyBtn} onPress={openHistory} accessibilityLabel="Lịch sử làm bài">
+              <MaterialIcons name="history" size={18} color={COLORS.primary} />
+              <Text style={styles.historyBtnText}>Lịch sử</Text>
+            </Touchable>
+          </View>
+
+          {topicFilter != null && (
+            <View style={styles.filterRow}>
+              <View style={styles.filterChip}>
+                <MaterialIcons name="folder-open" size={14} color={COLORS.onPrimary} />
+                <Text style={styles.filterChipText} numberOfLines={1}>
+                  {routeTopicName || visibleQuizzes[0]?.topicName || 'Chủ đề đã chọn'}
+                </Text>
+              </View>
+              <Touchable onPress={() => setTopicFilter(null)}>
+                <Text style={styles.filterClear}>Xem tất cả</Text>
+              </Touchable>
+            </View>
+          )}
 
           <Touchable style={[styles.quizCard, styles.randomCard]} onPress={startRandom} disabled={starting}>
             <View style={[styles.quizEmojiBox, styles.randomEmojiBox]}>
@@ -364,10 +423,14 @@ export default function QuizScreen({ navigation }) {
           ) : (
             <>
               {!!listError && <Text style={styles.listError}>{listError}</Text>}
-              {!listError && quizzes.length === 0 && (
-                <Text style={styles.emptyText}>Chưa có bộ đề nào được xuất bản.</Text>
+              {!listError && visibleQuizzes.length === 0 && (
+                <Text style={styles.emptyText}>
+                  {topicFilter != null
+                    ? 'Chủ đề này chưa có bộ đề. Bạn có thể làm Quiz ngẫu nhiên hoặc xem tất cả bộ đề.'
+                    : 'Chưa có bộ đề nào được xuất bản.'}
+                </Text>
               )}
-              {quizzes.map((q) => (
+              {visibleQuizzes.map((q) => (
                 <Touchable key={q.quizId} style={styles.quizCard} onPress={() => startQuiz(q)} disabled={starting}>
                   <View style={styles.quizEmojiBox}>
                     <Text style={styles.quizEmoji}>{q.emoji}</Text>
@@ -392,6 +455,18 @@ export default function QuizScreen({ navigation }) {
                         <MaterialIcons name="flag" size={13} color={COLORS.onSurfaceVariant} />
                         <Text style={styles.metaChipText}>Đạt ≥ {q.passScore}%</Text>
                       </View>
+                      {q.myBestScore != null && (
+                        <View style={[styles.metaChip, q.myPassed ? styles.bestChipPass : styles.bestChipTry]}>
+                          <MaterialIcons
+                            name={q.myPassed ? 'verified' : 'trending-up'}
+                            size={13}
+                            color={q.myPassed ? COLORS.onTertiaryFixed : COLORS.onSecondaryFixed}
+                          />
+                          <Text style={[styles.metaChipText, { color: q.myPassed ? COLORS.onTertiaryFixed : COLORS.onSecondaryFixed }]}>
+                            Cao nhất {q.myBestScore}%{q.myPassed ? ' · Đã đạt' : ''}
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   </View>
                   <MaterialIcons name="chevron-right" size={24} color={COLORS.outline} />
@@ -399,6 +474,55 @@ export default function QuizScreen({ navigation }) {
               ))}
             </>
           )}
+        </ScrollView>
+        {starting && (
+          <View style={styles.overlay}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+          </View>
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  // ───────────────────────── Lịch sử làm bài ─────────────────────────
+  if (mode === 'history') {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <Header title="Lịch sử làm bài" showBack={true} onBack={() => setMode('list')} />
+        <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          {historyLoading && <ActivityIndicator style={{ marginTop: SPACING.xl }} size="large" color={COLORS.primary} />}
+          {!historyLoading && history.length === 0 && (
+            <Text style={styles.emptyText}>Bạn chưa làm bộ đề nào. Kết quả các lần làm bài sẽ hiện ở đây.</Text>
+          )}
+          {history.map((h) => {
+            const score = Math.round(Number(h.score) || 0);
+            const quiz = quizzes.find((q) => q.quizId === h.quizId);
+            return (
+              <Touchable
+                key={h.attemptId}
+                style={styles.historyCard}
+                onPress={() => quiz && startQuiz(quiz)}
+                disabled={!quiz || starting}
+              >
+                <View style={styles.quizEmojiBox}>
+                  <Text style={styles.quizEmoji}>{h.quizEmoji || '📝'}</Text>
+                </View>
+                <View style={styles.quizCardBody}>
+                  <Text style={styles.quizCardTitle} numberOfLines={1}>{h.quizTitle}</Text>
+                  <Text style={styles.quizCardDesc}>
+                    {h.correctAnswers}/{h.totalQuestions} câu đúng · {formatDateTime(h.completedAt)}
+                  </Text>
+                  {!quiz && <Text style={styles.historyNote}>Bộ đề đã bị ẩn</Text>}
+                </View>
+                <View style={[styles.scoreBadge, h.passed ? styles.scorePass : styles.scoreFail]}>
+                  <Text style={[styles.scoreText, { color: h.passed ? COLORS.onTertiaryFixed : COLORS.error }]}>{score}%</Text>
+                  <Text style={[styles.scoreSub, { color: h.passed ? COLORS.onTertiaryFixed : COLORS.error }]}>
+                    {h.passed ? 'Đạt' : 'Chưa đạt'}
+                  </Text>
+                </View>
+              </Touchable>
+            );
+          })}
         </ScrollView>
         {starting && (
           <View style={styles.overlay}>
@@ -526,7 +650,11 @@ export default function QuizScreen({ navigation }) {
         )}
 
         {/* Ảnh ký hiệu: chỉ hiện khi câu hỏi có ký hiệu minh họa, hoặc ở quiz ngẫu nhiên */}
-        {(currentQ.videoThumb || !activeQuiz) && (
+        {currentQ.videoUrl ? (
+          <View style={styles.quizVideo}>
+            <VideoPlayer key={currentQ.id} uri={currentQ.videoUrl} poster={currentQ.videoThumb} height={200} />
+          </View>
+        ) : (currentQ.videoThumb || !activeQuiz) && (
           <View style={styles.videoPlayerBox}>
             {currentQ.videoThumb ? (
               <Image source={{ uri: currentQ.videoThumb }} style={styles.videoImg} />
@@ -655,6 +783,98 @@ export default function QuizScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  listHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+  },
+  historyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: RADIUS.full,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+  },
+  historyBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primaryContainer,
+  },
+  filterChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.onPrimary,
+    flexShrink: 1,
+  },
+  filterClear: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  bestChipPass: {
+    backgroundColor: COLORS.tertiaryFixed,
+  },
+  bestChipTry: {
+    backgroundColor: COLORS.secondaryFixed,
+  },
+  historyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: 14,
+    borderRadius: RADIUS.xl,
+    backgroundColor: COLORS.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    ...SHADOWS.sm,
+  },
+  historyNote: {
+    fontSize: 11,
+    color: COLORS.outline,
+  },
+  scoreBadge: {
+    minWidth: 64,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+  },
+  scorePass: {
+    backgroundColor: COLORS.tertiaryFixed,
+  },
+  scoreFail: {
+    backgroundColor: COLORS.errorContainer,
+  },
+  scoreText: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  scoreSub: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  quizVideo: {
+    marginBottom: SPACING.md,
+  },
   listContent: {
     paddingHorizontal: SPACING.margin,
     paddingTop: SPACING.md,
