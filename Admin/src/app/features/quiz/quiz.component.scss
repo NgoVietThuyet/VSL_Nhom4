@@ -18,6 +18,27 @@
   flex-shrink: 0;
 }
 
+.quiz-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+
+  .quiz-emoji {
+    font-size: 22px;
+    width: 32px;
+    text-align: center;
+  }
+
+  .quiz-title {
+    font-weight: 600;
+  }
+
+  &:hover .quiz-title {
+    color: var(--c-primary);
+  }
+}
+
 .pass { color: var(--c-success); }
 .fail { color: var(--c-danger); }
 

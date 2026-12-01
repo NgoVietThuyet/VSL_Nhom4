@@ -1,0 +1,160 @@
+<nz-drawer [nzWidth]="760" [nzClosable]="false" [nzVisible]="visible" nzPlacement="right" [nzExtra]="extra"
+  [nzTitle]="isEdit ? 'CHỈNH SỬA BỘ ĐỀ QUIZ' : 'TẠO BỘ ĐỀ QUIZ'" (nzOnClose)="close()">
+  <ng-container *nzDrawerContent>
+    <nz-spin [nzSpinning]="loading">
+      <div class="form-container">
+        <div class="quiz-info">
+          <div class="emoji-field">
+            <label>Biểu tượng</label>
+            <input nz-input [(ngModel)]="form.emoji" maxlength="4" class="space-control emoji-input" />
+          </div>
+          <div class="grow">
+            <label>Tiêu đề <span class="required-star">*</span></label>
+            <input nz-input [(ngModel)]="form.title" placeholder="VD: Chào hỏi & Xã giao" class="space-control" />
+          </div>
+        </div>
+
+        <label>Mô tả</label>
+        <textarea nz-input rows="2" [(ngModel)]="form.description" placeholder="Bộ đề kiểm tra nội dung gì..."
+          class="space-control"></textarea>
+
+        <div class="grid-4">
+          <div>
+            <label>Chủ đề</label>
+            <nz-select [(ngModel)]="form.topicId" nzAllowClear nzPlaceHolder="Tổng hợp" class="space-control w-100">
+              @for (t of topics; track t.topicId) {
+              <nz-option [nzValue]="t.topicId" [nzLabel]="t.emoji + ' ' + t.name"></nz-option>
+              }
+            </nz-select>
+          </div>
+          <div>
+            <label>Thời gian (phút)</label>
+            <nz-input-number [(ngModel)]="form.timeLimitMin" [nzMin]="0" [nzMax]="180" nzPlaceHolder="Không giới hạn"
+              class="space-control w-100"></nz-input-number>
+          </div>
+          <div>
+            <label>Điểm đạt (%)</label>
+            <nz-input-number [(ngModel)]="form.passScore" [nzMin]="0" [nzMax]="100"
+              class="space-control w-100"></nz-input-number>
+          </div>
+          <div>
+            <label>Xuất bản</label>
+            <div class="space-control switch-row">
+              <nz-switch [(ngModel)]="form.isPublished" nzSize="small"></nz-switch>
+              <span>{{ form.isPublished ? 'Học viên thấy' : 'Bản nháp' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="generate-bar">
+          <div class="generate-text">
+            <nz-icon nzType="thunderbolt" />
+            <span>Sinh nhanh câu hỏi "xem ký hiệu, chọn nghĩa" từ
+              <b>{{ form.topicId != null ? 'chủ đề đã chọn' : 'tất cả ký hiệu' }}</b></span>
+          </div>
+          <nz-space>
+            <nz-input-number *nzSpaceItem [(ngModel)]="generateCount" [nzMin]="1" [nzMax]="20"
+              class="count-input"></nz-input-number>
+            <button *nzSpaceItem nz-button [nzLoading]="generating" (click)="generate()">
+              <nz-icon nzType="experiment" />Sinh câu hỏi
+            </button>
+          </nz-space>
+        </div>
+
+        <div class="questions-head">
+          <span class="questions-title">Câu hỏi ({{ form.questions.length }})</span>
+          <span class="text-muted">Tổng {{ totalPoints }} điểm · kéo <nz-icon nzType="holder" /> để sắp xếp</span>
+        </div>
+
+        <div cdkDropList (cdkDropListDropped)="dropQuestion($event)" class="question-stack">
+          @for (q of form.questions; track $index; let i = $index) {
+          <div class="q-card" cdkDrag [class.has-error]="questionError(q)">
+            <div class="q-head">
+              <span class="drag-handle" cdkDragHandle><nz-icon nzType="holder" /></span>
+              <span class="q-index">Câu {{ i + 1 }}</span>
+              <span class="q-summary" (click)="q.collapsed = !q.collapsed">
+                {{ q.questionText || 'Câu hỏi chưa có nội dung' }}
+              </span>
+              @if (questionError(q)) {
+              <nz-icon nzType="exclamation-circle" class="err-icon" nz-tooltip [nzTooltipTitle]="questionError(q)" />
+              }
+              <button nz-button nzType="text" nzSize="small" nz-tooltip nzTooltipTitle="Nhân bản"
+                (click)="duplicateQuestion(i)"><nz-icon nzType="copy" /></button>
+              <button nz-button nzType="text" nzSize="small" nzDanger nz-popconfirm
+                nzPopconfirmTitle="Xóa câu hỏi này?" (nzOnConfirm)="removeQuestion(i)"><nz-icon nzType="delete" /></button>
+              <button nz-button nzType="text" nzSize="small" (click)="q.collapsed = !q.collapsed">
+                <nz-icon [nzType]="q.collapsed ? 'down' : 'up'" />
+              </button>
+            </div>
+
+            @if (!q.collapsed) {
+            <div class="q-body">
+              <div class="q-row">
+                <div class="grow">
+                  <label>Nội dung câu hỏi <span class="required-star">*</span></label>
+                  <textarea nz-input rows="2" [(ngModel)]="q.questionText"
+                    placeholder="VD: Ký hiệu trong hình có ý nghĩa gì?"></textarea>
+                </div>
+                <div class="points-field">
+                  <label>Điểm</label>
+                  <nz-input-number [(ngModel)]="q.points" [nzMin]="1" [nzMax]="100" class="w-100"></nz-input-number>
+                </div>
+              </div>
+
+              <div class="q-row sign-row">
+                <div class="grow">
+                  <label>Ký hiệu minh họa <span class="text-muted">(học viên thấy ảnh/video, không thấy tên)</span></label>
+                  <nz-select [(ngModel)]="q.signId" (ngModelChange)="onSignChange(q)" nzAllowClear nzShowSearch
+                    nzPlaceHolder="Không có — câu hỏi chỉ có chữ" class="w-100">
+                    @for (s of signs; track s.signId) {
+                    <nz-option [nzValue]="s.signId" [nzLabel]="s.nameVi + (s.topicName ? ' · ' + s.topicName : '')"></nz-option>
+                    }
+                  </nz-select>
+                </div>
+                @if (q.signId != null && signMap.get(q.signId)?.videoThumb) {
+                <img class="sign-thumb" [src]="signMap.get(q.signId).videoThumb" alt="" />
+                }
+              </div>
+
+              <label>Đáp án <span class="text-muted">(chọn nút tròn cho đáp án đúng, để trống ô nếu chỉ cần 2–3 đáp án)</span></label>
+              <div class="options-grid">
+                @for (o of q.options; track $index; let oi = $index) {
+                <div class="opt-row" [class.correct]="o.isCorrect">
+                  <label class="opt-radio" nz-radio [ngModel]="o.isCorrect" (ngModelChange)="setCorrect(q, oi)"></label>
+                  <span class="opt-label">{{ labels[oi] }}</span>
+                  <input nz-input [(ngModel)]="o.optionText" [placeholder]="'Đáp án ' + labels[oi]" />
+                </div>
+                }
+              </div>
+
+              <label>Giải thích <span class="text-muted">(hiện sau khi học viên trả lời)</span></label>
+              <textarea nz-input rows="2" [(ngModel)]="q.explanation" placeholder="Vì sao đáp án này đúng..."></textarea>
+            </div>
+            }
+          </div>
+          } @empty {
+          <div class="empty-guide">
+            <div class="empty-guide-title">Chưa có câu hỏi</div>
+            <div class="empty-guide-text">Thêm câu hỏi thủ công hoặc dùng “Sinh câu hỏi” từ ký hiệu.</div>
+          </div>
+          }
+        </div>
+
+        <button nz-button nzType="dashed" nzBlock class="add-btn" (click)="addQuestion()">
+          <nz-icon nzType="plus" />Thêm câu hỏi
+        </button>
+      </div>
+    </nz-spin>
+  </ng-container>
+</nz-drawer>
+
+<ng-template #extra>
+  <nz-space>
+    <button *nzSpaceItem nz-button (click)="close()">
+      <nz-icon nzType="close" />Huỷ
+    </button>
+    <button *nzSpaceItem nz-button nzType="primary" [nzLoading]="saving" (click)="save()">
+      <nz-icon nzType="save" />Lưu bộ đề
+    </button>
+  </nz-space>
+</ng-template>

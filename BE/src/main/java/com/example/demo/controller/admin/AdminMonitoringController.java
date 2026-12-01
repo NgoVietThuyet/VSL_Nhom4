@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/v1/admin/monitoring")
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 @Tag(name = "Admin Monitoring", description = "Giám sát học tập và mô hình AI Camera (Module 6)")
 public class AdminMonitoringController {
 

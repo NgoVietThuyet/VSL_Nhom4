@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,16 +7,24 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
 import { feedback } from '../utils/feedback';
 import Confetti from '../components/Confetti';
 import { PopIn, Shake } from '../components/Motion';
 import Header from '../components/Header';
-import { apiGetAllSigns } from '../api/apiClient';
-import { mapSign } from '../api/mappers';
+import {
+  apiGetAllSigns,
+  apiGetQuizzes,
+  apiGetQuiz,
+  apiCheckQuizAnswer,
+  apiSubmitQuiz,
+} from '../api/apiClient';
+import { mapSign, mapQuizSummary, mapQuizQuestion } from '../api/mappers';
 import Touchable from '../components/Touchable';
 
 const QUESTION_COUNT = 5;
@@ -39,6 +47,14 @@ function shuffle(list) {
   }
   return arr;
 }
+
+// Giờ địa phương dạng ISO không múi giờ, khớp LocalDateTime phía BE
+function localIso(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+const formatTime = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 // Sinh câu hỏi trắc nghiệm từ danh sách ký hiệu thật: xem ký hiệu -> chọn nghĩa đúng
 function buildQuestions(signs) {
@@ -66,39 +82,217 @@ function buildQuestions(signs) {
 }
 
 export default function QuizScreen({ navigation }) {
+  // 'list' = chọn bộ đề, 'play' = đang làm, 'done' = kết quả
+  const [mode, setMode] = useState('list');
+  const [quizzes, setQuizzes] = useState([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [listError, setListError] = useState('');
+
+  const [activeQuiz, setActiveQuiz] = useState(null); // null = quiz ngẫu nhiên
   const [questions, setQuestions] = useState([]);
   const [allSigns, setAllSigns] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [score, setScore] = useState(0);
-  const [isCompleted, setIsCompleted] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [result, setResult] = useState(null);
+  const [timeLeft, setTimeLeft] = useState(null);
   const [celebrating, setCelebrating] = useState(false);
 
-  useEffect(() => {
-    apiGetAllSigns()
-      .then((data) => {
-        const signs = Array.isArray(data) ? data.map(mapSign) : [];
-        setAllSigns(signs);
-        setQuestions(buildQuestions(signs));
-      })
-      .catch((err) => console.warn('Lỗi tải dữ liệu Quiz:', err.message))
-      .finally(() => setLoading(false));
+  // Câu trả lời: questionKey -> { optionId, isCorrect, points }. Dùng ref để bộ đếm giờ đọc được bản mới nhất.
+  const answersRef = useRef({});
+  const startedAtRef = useRef(null);
+  const finishedRef = useRef(false);
+
+  const loadQuizzes = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    try {
+      const data = await apiGetQuizzes();
+      setQuizzes(Array.isArray(data) ? data.map(mapQuizSummary) : []);
+      setListError('');
+    } catch (err) {
+      console.warn('Lỗi tải danh sách Quiz:', err.message);
+      setListError('Không tải được danh sách bộ đề. Bạn vẫn có thể làm quiz ngẫu nhiên.');
+    } finally {
+      setListLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  // Mỗi lần mở màn hình Quiz ở chế độ danh sách -> lấy bộ đề mới nhất admin vừa xuất bản
+  useFocusEffect(
+    useCallback(() => {
+      if (mode === 'list') loadQuizzes();
+    }, [mode, loadQuizzes])
+  );
+
+  const resetPlayState = () => {
+    setCurrentIndex(0);
+    setSelectedOption(null);
+    setIsSubmitted(false);
+    setChecking(false);
+    setFinishing(false);
+    setResult(null);
+    setCelebrating(false);
+    answersRef.current = {};
+    finishedRef.current = false;
+    startedAtRef.current = localIso();
+  };
+
+  const startQuiz = async (summary) => {
+    if (starting) return;
+    setStarting(true);
+    try {
+      const data = await apiGetQuiz(summary.quizId);
+      const qs = (data?.questions || []).map(mapQuizQuestion);
+      if (!qs.length) {
+        Alert.alert('Bộ đề trống', 'Bộ đề này chưa có câu hỏi.');
+        return;
+      }
+      resetPlayState();
+      setActiveQuiz(mapQuizSummary(data));
+      setQuestions(qs);
+      setTimeLeft(data.timeLimitSec || null);
+      setMode('play');
+    } catch (err) {
+      Alert.alert('Không mở được bộ đề', err.message);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const startRandom = async () => {
+    if (starting) return;
+    setStarting(true);
+    try {
+      let signs = allSigns;
+      if (!signs.length) {
+        const data = await apiGetAllSigns();
+        signs = Array.isArray(data) ? data.map(mapSign) : [];
+        setAllSigns(signs);
+      }
+      const qs = buildQuestions(signs);
+      if (!qs.length) {
+        Alert.alert('Chưa đủ dữ liệu', 'Chưa có đủ ký hiệu để tạo bài Quiz.');
+        return;
+      }
+      resetPlayState();
+      setActiveQuiz(null);
+      setQuestions(qs);
+      setTimeLeft(null);
+      setMode('play');
+    } catch (err) {
+      Alert.alert('Không tạo được Quiz', err.message);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const showResult = (res) => {
+    setResult(res);
+    setMode('done');
+    if (getTier(res.total ? res.correct / res.total : 0).celebrate) {
+      setCelebrating(true);
+      feedback.success();
+    }
+  };
+
+  // Kết thúc bài: bộ đề DB -> BE chấm và lưu; quiz ngẫu nhiên -> tính trên máy
+  const finish = useCallback(async () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const entries = Object.values(answersRef.current);
+    const correct = entries.filter((a) => a.isCorrect).length;
+    const earned = entries.filter((a) => a.isCorrect).reduce((s, a) => s + a.points, 0);
+    const totalPoints = questions.reduce((s, q) => s + q.points, 0);
+    const local = {
+      correct,
+      total: questions.length,
+      earned,
+      totalPoints,
+      score: totalPoints ? Math.round((earned * 100) / totalPoints) : 0,
+      passScore: activeQuiz?.passScore ?? 80,
+      saved: false,
+    };
+
+    if (!activeQuiz) {
+      showResult(local);
+      return;
+    }
+
+    setFinishing(true);
+    try {
+      const answers = questions.map((q) => ({
+        questionId: q.questionId,
+        optionId: answersRef.current[q.id]?.optionId ?? null,
+      }));
+      const res = await apiSubmitQuiz(activeQuiz.quizId, answers, startedAtRef.current);
+      showResult({
+        correct: res.correctAnswers,
+        total: res.totalQuestions,
+        earned: res.earnedPoints,
+        totalPoints: res.totalPoints,
+        score: Math.round(Number(res.score) || 0),
+        passScore: res.passScore,
+        passed: res.passed,
+        saved: res.saved,
+      });
+    } catch (err) {
+      console.warn('Lỗi nộp bài Quiz:', err.message);
+      showResult({ ...local, submitError: true });
+    } finally {
+      setFinishing(false);
+    }
+  }, [activeQuiz, questions]);
+
+  // Đếm ngược thời gian làm bài (chỉ bộ đề có giới hạn)
+  useEffect(() => {
+    if (mode !== 'play' || timeLeft == null) return undefined;
+    if (timeLeft <= 0) {
+      Alert.alert('Hết giờ', 'Bài làm của bạn đã được nộp.');
+      finish();
+      return undefined;
+    }
+    const t = setTimeout(() => setTimeLeft((s) => (s == null ? s : s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [mode, timeLeft, finish]);
 
   const currentQ = questions[currentIndex];
 
-  const handleSelect = (option) => {
-    if (isSubmitted) return;
+  const handleSelect = async (option) => {
+    if (isSubmitted || checking) return;
     setSelectedOption(option);
-    setIsSubmitted(true);
 
-    if (option.isCorrect) {
-      setScore((prev) => prev + currentQ.points);
-      feedback.success();
-    } else {
-      feedback.error();
+    // Quiz ngẫu nhiên: đã biết đáp án sẵn
+    if (!activeQuiz) {
+      setIsSubmitted(true);
+      answersRef.current[currentQ.id] = { optionId: option.id, isCorrect: option.isCorrect, points: currentQ.points };
+      option.isCorrect ? feedback.success() : feedback.error();
+      return;
+    }
+
+    // Bộ đề DB: hỏi BE đáp án đúng của câu này
+    setChecking(true);
+    try {
+      const r = await apiCheckQuizAnswer(activeQuiz.quizId, currentQ.questionId, option.optionId);
+      const revealed = {
+        ...currentQ,
+        explanation: r.explanation || '',
+        options: currentQ.options.map((o) => ({ ...o, isCorrect: o.optionId === r.correctOptionId })),
+      };
+      setQuestions((prev) => prev.map((q, i) => (i === currentIndex ? revealed : q)));
+      setSelectedOption({ ...option, isCorrect: r.isCorrect });
+      setIsSubmitted(true);
+      answersRef.current[currentQ.id] = { optionId: option.optionId, isCorrect: r.isCorrect, points: currentQ.points };
+      r.isCorrect ? feedback.success() : feedback.error();
+    } catch (err) {
+      setSelectedOption(null);
+      Alert.alert('Không kiểm tra được đáp án', err.message);
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -108,88 +302,204 @@ export default function QuizScreen({ navigation }) {
       setSelectedOption(null);
       setIsSubmitted(false);
     } else {
-      setIsCompleted(true);
-      const ratio = questions.length ? (score / POINTS_PER_QUESTION) / questions.length : 0;
-      if (getTier(ratio).celebrate) {
-        setCelebrating(true);
-        feedback.success();
-      }
+      finish();
     }
   };
 
   const handleRestart = () => {
-    setQuestions(buildQuestions(allSigns));
-    setCurrentIndex(0);
-    setSelectedOption(null);
-    setIsSubmitted(false);
-    setScore(0);
-    setIsCompleted(false);
+    if (activeQuiz) {
+      startQuiz(activeQuiz);
+    } else {
+      startRandom();
+    }
+  };
+
+  const backToList = () => {
+    finishedRef.current = true; // dừng bộ đếm giờ
+    setMode('list');
+    setTimeLeft(null);
     setCelebrating(false);
   };
 
-  if (loading || !currentQ) {
+  const confirmLeave = () => {
+    if (!Object.keys(answersRef.current).length) {
+      backToList();
+      return;
+    }
+    Alert.alert('Thoát bài Quiz?', 'Kết quả bài đang làm sẽ không được lưu.', [
+      { text: 'Làm tiếp', style: 'cancel' },
+      { text: 'Thoát', style: 'destructive', onPress: backToList },
+    ]);
+  };
+
+  // ───────────────────────── Danh sách bộ đề ─────────────────────────
+  if (mode === 'list') {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <Header title="Quiz" showBack={navigation.canGoBack()} onBack={() => navigation.goBack()} />
-        <View style={styles.emptyState}>
-          {loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} />
+        <ScrollView
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadQuizzes(true)} />}
+        >
+          <Text style={styles.listHeading}>Chọn bộ đề</Text>
+          <Text style={styles.listSub}>Các bộ đề do giáo viên soạn, cập nhật liên tục.</Text>
+
+          <Touchable style={[styles.quizCard, styles.randomCard]} onPress={startRandom} disabled={starting}>
+            <View style={[styles.quizEmojiBox, styles.randomEmojiBox]}>
+              <MaterialIcons name="shuffle" size={26} color={COLORS.onPrimary} />
+            </View>
+            <View style={styles.quizCardBody}>
+              <Text style={[styles.quizCardTitle, { color: COLORS.onPrimary }]}>Quiz ngẫu nhiên</Text>
+              <Text style={[styles.quizCardMeta, { color: COLORS.onPrimaryContainer }]}>
+                {QUESTION_COUNT} câu · xem ký hiệu, chọn nghĩa
+              </Text>
+            </View>
+            <MaterialIcons name="play-circle-filled" size={30} color={COLORS.onPrimary} />
+          </Touchable>
+
+          {listLoading ? (
+            <ActivityIndicator style={{ marginTop: SPACING.xl }} size="large" color={COLORS.primary} />
           ) : (
-            <Text style={styles.emptyText}>
-              Chưa có đủ dữ liệu ký hiệu để tạo bài Quiz.
-            </Text>
+            <>
+              {!!listError && <Text style={styles.listError}>{listError}</Text>}
+              {!listError && quizzes.length === 0 && (
+                <Text style={styles.emptyText}>Chưa có bộ đề nào được xuất bản.</Text>
+              )}
+              {quizzes.map((q) => (
+                <Touchable key={q.quizId} style={styles.quizCard} onPress={() => startQuiz(q)} disabled={starting}>
+                  <View style={styles.quizEmojiBox}>
+                    <Text style={styles.quizEmoji}>{q.emoji}</Text>
+                  </View>
+                  <View style={styles.quizCardBody}>
+                    <Text style={styles.quizCardTitle} numberOfLines={1}>{q.title}</Text>
+                    {!!q.description && (
+                      <Text style={styles.quizCardDesc} numberOfLines={2}>{q.description}</Text>
+                    )}
+                    <View style={styles.quizMetaRow}>
+                      <View style={styles.metaChip}>
+                        <MaterialIcons name="help-outline" size={13} color={COLORS.onSurfaceVariant} />
+                        <Text style={styles.metaChipText}>{q.questionCount} câu</Text>
+                      </View>
+                      <View style={styles.metaChip}>
+                        <MaterialIcons name="timer" size={13} color={COLORS.onSurfaceVariant} />
+                        <Text style={styles.metaChipText}>
+                          {q.timeLimitSec ? `${Math.round(q.timeLimitSec / 60)} phút` : 'Không giới hạn'}
+                        </Text>
+                      </View>
+                      <View style={styles.metaChip}>
+                        <MaterialIcons name="flag" size={13} color={COLORS.onSurfaceVariant} />
+                        <Text style={styles.metaChipText}>Đạt ≥ {q.passScore}%</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={24} color={COLORS.outline} />
+                </Touchable>
+              ))}
+            </>
           )}
-        </View>
+        </ScrollView>
+        {starting && (
+          <View style={styles.overlay}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+          </View>
+        )}
       </SafeAreaView>
     );
   }
 
-  if (isCompleted) {
-    const correctCount = score / POINTS_PER_QUESTION;
-    const tier = getTier(questions.length ? correctCount / questions.length : 0);
+  // ───────────────────────── Kết quả ─────────────────────────
+  if (mode === 'done' && result) {
+    const tier = getTier(result.total ? result.correct / result.total : 0);
+    const passed = result.passed ?? result.score >= result.passScore;
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <Header title="Kết Quả Bài Quiz" showBack={true} onBack={() => navigation.goBack()} />
-        <View style={styles.completedContainer}>
+        <Header title="Kết Quả Bài Quiz" showBack={true} onBack={backToList} />
+        <ScrollView contentContainerStyle={styles.completedContainer}>
           <PopIn style={styles.trophyCircle}>
             <MaterialIcons name={tier.icon} size={64} color={COLORS.secondaryContainer} />
           </PopIn>
           <Text style={styles.completeTitle}>{tier.title}</Text>
-          <Text style={styles.completeSub}>{tier.sub}</Text>
+          <Text style={styles.completeSub}>
+            {activeQuiz ? activeQuiz.title : 'Quiz ngẫu nhiên'} · {tier.sub}
+          </Text>
 
           <View style={styles.resultCard}>
             <View style={styles.resultCol}>
-              <Text style={styles.resultBig}>{score} / {questions.length * POINTS_PER_QUESTION}</Text>
+              <Text style={styles.resultBig}>{result.earned} / {result.totalPoints}</Text>
               <Text style={styles.resultLabel}>Tổng điểm đạt</Text>
             </View>
             <View style={styles.resultDivider} />
             <View style={styles.resultCol}>
               <Text style={[styles.resultBig, { color: COLORS.secondaryContainer }]}>
-                {correctCount} / {questions.length}
+                {result.correct} / {result.total}
               </Text>
               <Text style={styles.resultLabel}>Số câu đúng</Text>
             </View>
           </View>
 
-          <Touchable style={styles.primaryActionButton} onPress={() => navigation.navigate('Home')}>
-            <Text style={styles.primaryActionText}>Về trang chủ</Text>
+          {activeQuiz && (
+            <View style={[styles.passPill, passed ? styles.passPillOk : styles.passPillFail]}>
+              <MaterialIcons
+                name={passed ? 'verified' : 'replay'}
+                size={16}
+                color={passed ? COLORS.onTertiaryFixed : COLORS.error}
+              />
+              <Text style={[styles.passPillText, { color: passed ? COLORS.onTertiaryFixed : COLORS.error }]}>
+                {result.score}% · {passed ? 'Đạt yêu cầu' : `Cần ≥ ${result.passScore}% để đạt`}
+              </Text>
+            </View>
+          )}
+          {activeQuiz && (
+            <Text style={styles.savedNote}>
+              {result.submitError
+                ? 'Không gửi được kết quả lên máy chủ, điểm chỉ hiển thị trên máy.'
+                : result.saved
+                  ? 'Kết quả đã được lưu vào lịch sử học tập.'
+                  : 'Đăng nhập để lưu kết quả vào lịch sử học tập.'}
+            </Text>
+          )}
+
+          <Touchable style={styles.primaryActionButton} onPress={handleRestart}>
+            <Text style={styles.primaryActionText}>Làm lại bài kiểm tra</Text>
           </Touchable>
 
-          <Touchable style={styles.secondaryActionButton} onPress={handleRestart}>
-            <Text style={styles.secondaryActionText}>Làm lại bài kiểm tra</Text>
+          <Touchable style={styles.secondaryActionButton} onPress={backToList}>
+            <Text style={styles.secondaryActionText}>Chọn bộ đề khác</Text>
           </Touchable>
-        </View>
+        </ScrollView>
         <Confetti active={celebrating} onDone={() => setCelebrating(false)} />
       </SafeAreaView>
     );
   }
 
+  if (!currentQ) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <Header title="Quiz" showBack={true} onBack={backToList} />
+        <View style={styles.emptyState}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ───────────────────────── Làm bài ─────────────────────────
+  const lowTime = timeLeft != null && timeLeft <= 30;
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <Header
-        title={`Quiz: Câu ${currentIndex + 1}/${questions.length}`}
-        showBack={navigation.canGoBack()}
-        onBack={() => navigation.goBack()}
+        title={`Câu ${currentIndex + 1}/${questions.length}`}
+        showBack={true}
+        onBack={confirmLeave}
+        rightComponent={
+          timeLeft != null ? (
+            <View style={[styles.timerBadge, lowTime && styles.timerBadgeLow]}>
+              <MaterialIcons name="timer" size={14} color={lowTime ? '#fff' : COLORS.onSecondaryFixed} />
+              <Text style={[styles.timerText, lowTime && { color: '#fff' }]}>{formatTime(timeLeft)}</Text>
+            </View>
+          ) : null
+        }
       />
 
       {/* Progress Bar */}
@@ -203,16 +513,22 @@ export default function QuizScreen({ navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Question Video / Demonstration Player */}
-        <View style={styles.videoPlayerBox}>
-          {currentQ.videoThumb ? (
-            <Image source={{ uri: currentQ.videoThumb }} style={styles.videoImg} />
-          ) : (
-            <View style={[styles.videoImg, styles.videoPlaceholder]}>
-              <MaterialIcons name="sign-language" size={56} color={COLORS.outline} />
-            </View>
-          )}
-        </View>
+        {!!activeQuiz && (
+          <Text style={styles.quizNameLine} numberOfLines={1}>{activeQuiz.emoji} {activeQuiz.title}</Text>
+        )}
+
+        {/* Ảnh ký hiệu: chỉ hiện khi câu hỏi có ký hiệu minh họa, hoặc ở quiz ngẫu nhiên */}
+        {(currentQ.videoThumb || !activeQuiz) && (
+          <View style={styles.videoPlayerBox}>
+            {currentQ.videoThumb ? (
+              <Image source={{ uri: currentQ.videoThumb }} style={styles.videoImg} />
+            ) : (
+              <View style={[styles.videoImg, styles.videoPlaceholder]}>
+                <MaterialIcons name="sign-language" size={56} color={COLORS.outline} />
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Question Title */}
         <View style={styles.questionCard}>
@@ -222,11 +538,11 @@ export default function QuizScreen({ navigation }) {
           )}
         </View>
 
-        {/* 4 Interactive Choices */}
+        {/* Interactive Choices */}
         <View style={styles.choicesCol}>
           {currentQ.options.map((option) => {
             const isSelected = selectedOption?.id === option.id;
-            const isCorrectOption = option.isCorrect;
+            const isCorrectOption = option.isCorrect === true;
 
             let cardStyle = styles.choiceCardDefault;
             let badgeStyle = styles.choiceBadgeDefault;
@@ -250,13 +566,13 @@ export default function QuizScreen({ navigation }) {
                 style={[styles.choiceCard, cardStyle]}
                 onPress={() => handleSelect(option)}
                 haptic={false}
-                disabled={isSubmitted && !isCorrectOption && !isSelected}
+                disabled={checking || (isSubmitted && !isCorrectOption && !isSelected)}
               >
-                <View style={styles.choiceLeftRow}>
+                <View style={[styles.choiceLeftRow, { flex: 1 }]}>
                   <View style={[styles.choiceBadge, badgeStyle]}>
                     <Text style={styles.choiceBadgeText}>{option.id}</Text>
                   </View>
-                  <Text style={[styles.choiceText, textStyle]}>{option.text}</Text>
+                  <Text style={[styles.choiceText, textStyle, { flex: 1 }]}>{option.text}</Text>
                 </View>
 
                 {isSubmitted && isCorrectOption && (
@@ -272,13 +588,15 @@ export default function QuizScreen({ navigation }) {
                   </View>
                 )}
 
-                {!isSubmitted && (
+                {!isSubmitted && (checking && isSelected ? (
+                  <ActivityIndicator size="small" color={COLORS.primary} />
+                ) : (
                   <MaterialIcons
                     name="radio-button-unchecked"
                     size={20}
                     color={COLORS.outlineVariant}
                   />
-                )}
+                ))}
               </Touchable>
               </Shake>
             );
@@ -300,7 +618,9 @@ export default function QuizScreen({ navigation }) {
                 </Text>
               </View>
             </View>
-            <Text style={styles.feedbackExplanation}>{currentQ.explanation}</Text>
+            {!!currentQ.explanation && (
+              <Text style={styles.feedbackExplanation}>{currentQ.explanation}</Text>
+            )}
           </PopIn>
         )}
       </ScrollView>
@@ -308,11 +628,17 @@ export default function QuizScreen({ navigation }) {
       {/* Bottom Sticky Action Bar */}
       {isSubmitted && (
         <View style={styles.bottomBar}>
-          <Touchable style={styles.continueButton} onPress={handleNext} haptic="light">
-            <Text style={styles.continueButtonText}>
-              {currentIndex + 1 < questions.length ? 'Tiếp tục câu sau' : 'Xem kết quả bài Quiz'}
-            </Text>
-            <MaterialIcons name="arrow-forward" size={20} color={COLORS.onPrimary} />
+          <Touchable style={styles.continueButton} onPress={handleNext} haptic="light" disabled={finishing}>
+            {finishing ? (
+              <ActivityIndicator color={COLORS.onPrimary} />
+            ) : (
+              <>
+                <Text style={styles.continueButtonText}>
+                  {currentIndex + 1 < questions.length ? 'Tiếp tục câu sau' : 'Nộp bài & xem kết quả'}
+                </Text>
+                <MaterialIcons name="arrow-forward" size={20} color={COLORS.onPrimary} />
+              </>
+            )}
           </Touchable>
         </View>
       )}
@@ -321,6 +647,137 @@ export default function QuizScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  listContent: {
+    paddingHorizontal: SPACING.margin,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xl * 2,
+    gap: SPACING.sm,
+  },
+  listHeading: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: COLORS.onSurface,
+  },
+  listSub: {
+    fontSize: 13,
+    color: COLORS.onSurfaceVariant,
+    marginBottom: SPACING.sm,
+  },
+  listError: {
+    fontSize: 13,
+    color: COLORS.error,
+    textAlign: 'center',
+    marginTop: SPACING.md,
+  },
+  quizCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: 14,
+    borderRadius: RADIUS.xl,
+    backgroundColor: COLORS.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    ...SHADOWS.sm,
+  },
+  randomCard: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+    marginBottom: SPACING.sm,
+  },
+  quizEmojiBox: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surfaceContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  randomEmojiBox: {
+    backgroundColor: COLORS.primaryContainer,
+  },
+  quizEmoji: {
+    fontSize: 24,
+  },
+  quizCardBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  quizCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.onSurface,
+  },
+  quizCardDesc: {
+    fontSize: 13,
+    color: COLORS.onSurfaceVariant,
+    lineHeight: 18,
+  },
+  quizCardMeta: {
+    fontSize: 12,
+  },
+  quizMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surfaceContainer,
+  },
+  metaChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.onSurfaceVariant,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quizNameLine: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.onSurfaceVariant,
+    marginBottom: SPACING.sm,
+  },
+  timerBadgeLow: {
+    backgroundColor: COLORS.error,
+  },
+  passPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    marginTop: -SPACING.md,
+  },
+  passPillOk: {
+    backgroundColor: COLORS.tertiaryFixed,
+  },
+  passPillFail: {
+    backgroundColor: COLORS.errorContainer,
+  },
+  passPillText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  savedNote: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    textAlign: 'center',
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.lg,
+  },
   emptyState: {
     flex: 1,
     alignItems: 'center',
@@ -577,7 +1034,7 @@ const styles = StyleSheet.create({
     color: COLORS.onPrimary,
   },
   completedContainer: {
-    flex: 1,
+    flexGrow: 1,
     padding: SPACING.xl,
     alignItems: 'center',
     justifyContent: 'center',

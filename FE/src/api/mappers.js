@@ -47,3 +47,37 @@ export function mapLesson(l) {
       : [],
   };
 }
+
+// Bộ đề Quiz (danh sách)
+export function mapQuizSummary(q) {
+  return {
+    quizId: q.quizId,
+    title: q.title || '',
+    description: q.description || '',
+    emoji: q.emoji || '📝',
+    timeLimitSec: q.timeLimitSec || null,
+    passScore: q.passScore ?? 80,
+    questionCount: q.questionCount || 0,
+    topicName: q.topicName || '',
+  };
+}
+
+// Câu hỏi của bộ đề -> cùng dạng với câu hỏi sinh ngẫu nhiên trong QuizScreen.
+// Đáp án đúng không có sẵn: isCorrect = null cho tới khi BE kiểm tra.
+export function mapQuizQuestion(q) {
+  return {
+    id: `db_${q.questionId}`,
+    questionId: q.questionId,
+    question: q.questionText || '',
+    videoThumb: q.videoThumb || null,
+    hint: '',
+    options: (q.options || []).map((o) => ({
+      id: o.label,
+      optionId: o.optionId,
+      text: o.optionText,
+      isCorrect: null,
+    })),
+    explanation: '',
+    points: q.points || 10,
+  };
+}

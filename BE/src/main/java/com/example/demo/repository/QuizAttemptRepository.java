@@ -13,6 +13,11 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     List<QuizAttempt> findTop50ByOrderByStartedAtDesc();
     List<QuizAttempt> findTop10ByOrderByStartedAtDesc();
 
+    // Mỗi phần tử: [quizId, số lượt, điểm trung bình]
+    @org.springframework.data.jpa.repository.Query(
+            "select q.quiz.quizId, count(q), avg(q.score) from QuizAttempt q where q.quiz is not null group by q.quiz.quizId")
+    List<Object[]> statsByQuiz();
+
     long countByStartedAtBetween(java.time.LocalDateTime start, java.time.LocalDateTime end);
     long countByScoreGreaterThanEqual(java.math.BigDecimal minScore);
 

@@ -29,6 +29,11 @@ public class QuizAttempt extends BaseEntity {
     @JoinColumn(name = "topic_id")
     private Topic topic;
 
+    // Bộ đề admin tạo; null = quiz ngẫu nhiên sinh từ ký hiệu
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quiz_id")
+    private Quiz quiz;
+
     @Builder.Default
     @Column(name = "score", precision = 5, scale = 2)
     private BigDecimal score = BigDecimal.ZERO;

@@ -301,3 +301,31 @@ export async function apiUpdateSignProgress(signId, status, masteryScore = 100) 
   });
   return res?.data;
 }
+
+// 13. Bộ đề Quiz do admin tạo
+export async function apiGetQuizzes() {
+  const res = await request('/quizzes', { method: 'GET' });
+  return res?.data || [];
+}
+
+export async function apiGetQuiz(quizId) {
+  const res = await request(`/quizzes/${quizId}`, { method: 'GET' });
+  return res?.data;
+}
+
+export async function apiCheckQuizAnswer(quizId, questionId, optionId) {
+  const res = await request(`/quizzes/${quizId}/questions/${questionId}/check`, {
+    method: 'POST',
+    body: JSON.stringify({ questionId, optionId }),
+  });
+  return res?.data;
+}
+
+// answers: [{ questionId, optionId }]; BE chấm điểm và lưu lượt làm bài nếu đã đăng nhập
+export async function apiSubmitQuiz(quizId, answers, startedAt) {
+  const res = await request(`/quizzes/${quizId}/submit`, {
+    method: 'POST',
+    body: JSON.stringify({ answers, startedAt }),
+  });
+  return res?.data;
+}

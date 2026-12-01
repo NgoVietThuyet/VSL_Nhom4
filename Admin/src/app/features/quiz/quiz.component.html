@@ -1,11 +1,16 @@
 <div class="dash-page">
   <nz-page-header>
     <nz-page-header-title>NGÂN HÀNG QUIZ</nz-page-header-title>
-    <nz-page-header-subtitle>Điểm số, tỷ lệ đạt và câu hỏi theo chủ đề</nz-page-header-subtitle>
+    <nz-page-header-subtitle>Soạn bộ đề, xuất bản cho học viên và theo dõi kết quả</nz-page-header-subtitle>
     <nz-page-header-extra>
-      <button nz-button (click)="refresh()">
-        <nz-icon nzType="sync" nzTheme="outline" />Làm mới
-      </button>
+      <nz-space>
+        <button *nzSpaceItem nz-button (click)="refresh()">
+          <nz-icon nzType="sync" nzTheme="outline" />Làm mới
+        </button>
+        <button *nzSpaceItem nz-button nzType="primary" (click)="openCreate()">
+          <nz-icon nzType="plus" />Tạo bộ đề
+        </button>
+      </nz-space>
     </nz-page-header-extra>
   </nz-page-header>
 
@@ -39,18 +44,80 @@
       <div class="stat-card c-orange">
         <div class="stat-icon-wrap"><i class="bi bi-journal-bookmark"></i></div>
         <div class="stat-body">
-          <div class="stat-value">{{ overview.totalQuestionPool | number }}</div>
-          <div class="stat-label">Câu hỏi có thể sinh</div>
+          <div class="stat-value">{{ overview.publishedQuizzes | number }}/{{ overview.totalQuizzes | number }}</div>
+          <div class="stat-label">Bộ đề đang xuất bản</div>
         </div>
-        <div class="stat-badge" nz-tooltip nzTooltipTitle="Mỗi ký hiệu đang hiển thị sinh được một câu hỏi trắc nghiệm">
-          Từ ký hiệu
-        </div>
+        <div class="stat-badge">Học viên thấy</div>
       </div>
     </div>
     }
 
     <div class="dash-card">
       <nz-tabs class="quiz-tabs" [nzTabBarExtraContent]="tabExtra">
+        <nz-tab [nzTitle]="quizTitle">
+          <ng-template #quizTitle>
+            <nz-icon nzType="profile" />Bộ đề Quiz
+          </ng-template>
+
+          <nz-table #quizTable nzBordered nzSize="middle" [nzData]="filteredQuizzes" [nzLoading]="quizLoading"
+            [nzFrontPagination]="false" [nzScroll]="{ x: '900px' }" [nzNoResult]="noQuizTpl">
+            <thead>
+              <tr>
+                <th>Bộ đề</th>
+                <th nzWidth="190px">Chủ đề</th>
+                <th nzAlign="center" nzWidth="90px">Số câu</th>
+                <th nzAlign="center" nzWidth="100px">Lượt làm</th>
+                <th nzAlign="center" nzWidth="100px">Điểm TB</th>
+                <th nzAlign="center" nzWidth="130px">Xuất bản</th>
+                <th nzAlign="center" nzWidth="110px">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let q of quizTable.data">
+                <td>
+                  <div class="quiz-cell" (click)="openEdit(q)">
+                    <span class="quiz-emoji">{{ q.emoji || '📝' }}</span>
+                    <div class="cell-user-meta">
+                      <span class="quiz-title">{{ q.title }}</span>
+                      <span class="cell-user-sub">
+                        {{ q.timeLimitSec ? (q.timeLimitSec / 60) + ' phút' : 'Không giới hạn' }} · đạt ≥ {{ q.passScore }}%
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ q.topicEmoji }} {{ q.topicName || 'Tổng hợp' }}</td>
+                <td nzAlign="center">{{ q.questionCount }}</td>
+                <td nzAlign="center">{{ q.attemptCount | number }}</td>
+                <td nzAlign="center">
+                  @if (q.averageScore != null) {
+                  <b [class.pass]="q.averageScore >= q.passScore" [class.fail]="q.averageScore < q.passScore">{{ q.averageScore }}</b>
+                  } @else { <span class="text-muted">—</span> }
+                </td>
+                <td nzAlign="center">
+                  <nz-switch nzSize="small" [ngModel]="q.isPublished" [nzLoading]="q._toggling"
+                    [nzControl]="true" (click)="togglePublish(q)"></nz-switch>
+                </td>
+                <td nzAlign="center">
+                  <button nz-button nzType="text" nzSize="small" nz-tooltip nzTooltipTitle="Sửa" (click)="openEdit(q)">
+                    <nz-icon nzType="edit" />
+                  </button>
+                  <button nz-button nzType="text" nzSize="small" nzDanger nz-popconfirm
+                    nzPopconfirmTitle="Xóa bộ đề này? Lịch sử làm bài vẫn được giữ." (nzOnConfirm)="deleteQuiz(q)">
+                    <nz-icon nzType="delete" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </nz-table>
+          <ng-template #noQuizTpl>
+            <div class="empty-guide">
+              <div class="empty-guide-icon"><i class="bi bi-journal-plus"></i></div>
+              <div class="empty-guide-title">Chưa có bộ đề nào</div>
+              <div class="empty-guide-text">Bấm “Tạo bộ đề” để soạn câu hỏi hoặc sinh nhanh từ ký hiệu.</div>
+            </div>
+          </ng-template>
+        </nz-tab>
+
         <nz-tab [nzTitle]="attemptTitle">
           <ng-template #attemptTitle>
             <nz-icon nzType="history" />Lịch sử nộp bài
@@ -63,7 +130,7 @@
               <tr>
                 <th nzAlign="center" nzWidth="70px">Mã</th>
                 <th>Học viên</th>
-                <th nzWidth="200px">Chủ đề</th>
+                <th nzWidth="220px">Bộ đề</th>
                 <th nzAlign="center" nzWidth="90px">Điểm</th>
                 <th nzAlign="center" nzWidth="100px">Câu đúng</th>
                 <th nzWidth="150px">Thời gian</th>
@@ -83,7 +150,12 @@
                     </div>
                   </div>
                 </td>
-                <td>{{ a.topicEmoji }} {{ a.topicName || 'Tổng hợp' }}</td>
+                <td>
+                  <div class="cell-user-meta">
+                    <span>{{ a.quizTitle || 'Quiz ngẫu nhiên' }}</span>
+                    <span class="cell-user-sub">{{ a.topicEmoji }} {{ a.topicName || 'Tổng hợp' }}</span>
+                  </div>
+                </td>
                 <td nzAlign="center"><b [class.pass]="a.score >= 80" [class.fail]="a.score < 80">{{ a.score }}</b></td>
                 <td nzAlign="center">{{ a.correctAnswers }}/{{ a.totalQuestions }}</td>
                 <td>{{ (a.completedAt || a.startedAt) | date:'dd/MM/yyyy HH:mm' }}</td>
@@ -105,45 +177,12 @@
               <div class="empty-guide-text">Chọn “Tất cả chủ đề” để xem toàn bộ lịch sử.</div>
               } @else {
               <div class="empty-guide-title">Chưa có lượt nộp bài Quiz nào</div>
-              <div class="empty-guide-text">Ứng dụng học viên hiện chấm Quiz ngay trên máy và chưa gửi kết quả về máy chủ, nên lịch sử ở đây còn trống.</div>
+              <div class="empty-guide-text">Khi học viên đã đăng nhập làm xong một bộ đề, lượt làm bài sẽ hiện ở đây.</div>
               }
             </div>
           </ng-template>
         </nz-tab>
 
-        <nz-tab [nzTitle]="questionTitle">
-          <ng-template #questionTitle>
-            <nz-icon nzType="profile" />Câu hỏi mẫu
-          </ng-template>
-
-          <div class="question-list">
-            @for (q of sampleQuestions; track q.id) {
-            <div class="question-item">
-              <div class="question-head">
-                <nz-tag nzColor="blue">{{ q.topicName }}</nz-tag>
-                <span class="text-muted">Câu hỏi #{{ q.id }}</span>
-              </div>
-              <div class="question-text">{{ q.question }}</div>
-              <div class="options">
-                @for (opt of q.options; track opt) {
-                <div class="option" [class.correct]="opt === q.correctAnswer">
-                  <span>{{ opt }}</span>
-                  @if (opt === q.correctAnswer) {
-                  <nz-icon nzType="check-circle" nzTheme="fill" />
-                  }
-                </div>
-                }
-              </div>
-              <div class="explain"><b>Giải thích:</b> {{ q.explanation }}</div>
-            </div>
-            } @empty {
-            <div class="empty-guide">
-              <div class="empty-guide-title">Chưa sinh được câu hỏi</div>
-              <div class="empty-guide-text">Câu hỏi được tạo từ các ký hiệu đang hiển thị. Hãy thêm hoặc hiển thị ký hiệu cho chủ đề này.</div>
-            </div>
-            }
-          </div>
-        </nz-tab>
       </nz-tabs>
 
       <ng-template #tabExtra>
@@ -157,3 +196,6 @@
     </div>
   </div>
 </div>
+
+<app-quiz-form-drawer [visible]="drawerVisible" [quizId]="editingQuizId" [topics]="topics"
+  (closed)="drawerVisible = false" (saved)="onSaved()"></app-quiz-form-drawer>
