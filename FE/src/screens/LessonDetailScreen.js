@@ -136,7 +136,7 @@ export default function LessonDetailScreen({ route, navigation }) {
               <Touchable
                 key={item.id}
                 style={styles.signCard}
-                onPress={() => navigation.navigate('SignDetail', { sign: item })}
+                onPress={() => navigation.navigate('SignDetail', { sign: item, queue: signs })}
                 activeOpacity={0.85}
               >
                 <View style={styles.thumbBox}>
@@ -178,7 +178,7 @@ export default function LessonDetailScreen({ route, navigation }) {
             style={styles.startButton}
             onPress={() => {
               const next = signs.find((s) => s.status !== 'mastered') || signs[0];
-              navigation.navigate('SignDetail', { sign: next });
+              navigation.navigate('SignDetail', { sign: next, queue: signs });
             }}
             activeOpacity={0.85}
           >

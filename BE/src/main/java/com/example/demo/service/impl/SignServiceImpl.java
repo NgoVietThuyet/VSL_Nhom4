@@ -16,7 +16,9 @@ import com.example.demo.repository.LearningProgressRepository;
 import com.example.demo.repository.PracticeAttemptRepository;
 import com.example.demo.repository.SignRepository;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.LearnerRewardService;
 import com.example.demo.service.SignService;
+import com.example.demo.shared.exception.BadRequestException;
 import com.example.demo.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -40,6 +44,11 @@ public class SignServiceImpl implements SignService {
     private final SignMapper signMapper;
     private final PracticeAttemptMapper practiceAttemptMapper;
     private final LearningProgressMapper progressMapper;
+    private final LearnerRewardService learnerRewardService;
+
+    private static final String STATUS_MASTERED = "mastered";
+    private static final Set<String> VALID_STATUSES = Set.of("unlearned", "review", STATUS_MASTERED);
+    private static final BigDecimal FULL_MASTERY = BigDecimal.valueOf(100);
 
     @Override
     @Transactional(readOnly = true)
@@ -128,20 +137,64 @@ public class SignServiceImpl implements SignService {
         Sign sign = signRepository.findById(signId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ký hiệu với ID: " + signId));
 
+        String status = request.getStatus() != null ? request.getStatus().trim().toLowerCase() : "";
+        if (!VALID_STATUSES.contains(status)) {
+            throw new BadRequestException("Trạng thái không hợp lệ: " + request.getStatus()
+                    + " (chỉ nhận unlearned, review, mastered)");
+        }
+
         LearningProgress progress = progressRepository.findByUser_UserIdAndSign_SignId(user.getUserId(), sign.getSignId())
                 .orElse(LearningProgress.builder()
                         .user(user)
                         .sign(sign)
                         .build());
 
-        progress.setStatus(request.getStatus());
-        if (request.getMasteryScore() != null) {
-            progress.setMasteryScore(request.getMasteryScore());
+        // mastery_score giữ điểm thành thạo cao nhất từng đạt; đã từng đạt 100 thì không thưởng XP lại
+        // (tránh bật/tắt "Đã thuộc" nhiều lần để cày XP).
+        BigDecimal previousBest = progress.getMasteryScore() != null ? progress.getMasteryScore() : BigDecimal.ZERO;
+        boolean firstTimeMastered = STATUS_MASTERED.equals(status) && previousBest.compareTo(FULL_MASTERY) < 0;
+
+        progress.setStatus(status);
+        if (STATUS_MASTERED.equals(status)) {
+            BigDecimal score = request.getMasteryScore() != null ? request.getMasteryScore() : FULL_MASTERY;
+            progress.setMasteryScore(score.max(previousBest));
+        } else if (request.getMasteryScore() != null) {
+            progress.setMasteryScore(request.getMasteryScore().max(previousBest));
         }
         progress.setLastStudiedAt(LocalDateTime.now());
 
         LearningProgress savedProgress = progressRepository.save(progress);
-        return progressMapper.toLearningProgressResponse(savedProgress);
+        Map<String, Object> reward = learnerRewardService.reward(user,
+                firstTimeMastered ? LearnerRewardService.XP_SIGN_MASTERED : 0);
+
+        LearningProgressResponse res = progressMapper.toLearningProgressResponse(savedProgress);
+        res.setXpGained((Integer) reward.get("xpGained"));
+        res.setTotalXp((Integer) reward.get("xp"));
+        res.setLevel((Integer) reward.get("level"));
+        res.setLeveledUp((Boolean) reward.get("leveledUp"));
+        res.setStreakDays((Integer) reward.get("streakDays"));
+        return res;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LearningProgressResponse getProgress(Long signId, String userEmail) {
+        Sign sign = signRepository.findById(signId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ký hiệu với ID: " + signId));
+        User user = userEmail != null ? userRepository.findByEmail(userEmail).orElse(null) : null;
+        LearningProgress progress = user == null ? null
+                : progressRepository.findByUser_UserIdAndSign_SignId(user.getUserId(), signId).orElse(null);
+        if (progress == null) {
+            // Chưa học (hoặc khách): trả trạng thái mặc định thay vì 404
+            return LearningProgressResponse.builder()
+                    .userId(user != null ? user.getUserId() : null)
+                    .signId(sign.getSignId())
+                    .signNameVi(sign.getNameVi())
+                    .status("unlearned")
+                    .masteryScore(BigDecimal.ZERO)
+                    .build();
+        }
+        return progressMapper.toLearningProgressResponse(progress);
     }
 
     private User resolveUser(String userEmail) {

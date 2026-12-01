@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -8,6 +8,8 @@ import { PlatformPressable } from '@react-navigation/elements';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { FEATURES } from '../constants/features';
 import { feedback } from '../utils/feedback';
+import { getAuthToken, setUnauthorizedHandler } from '../api/apiClient';
+import { navigationRef, resetToLogin } from './navigationRef';
 
 // Screens
 import LoginScreen from '../screens/LoginScreen';
@@ -23,6 +25,22 @@ import ProfileScreen from '../screens/ProfileScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+// Không có chế độ khách: chưa đăng nhập (hoặc phiên hết hạn) -> đưa về màn Đăng nhập
+function RedirectToLogin() {
+  useEffect(() => {
+    resetToLogin();
+  }, []);
+  return null;
+}
+
+function requireAuth(Screen) {
+  function Protected(props) {
+    return getAuthToken() ? <Screen {...props} /> : <RedirectToLogin />;
+  }
+  Protected.displayName = `RequireAuth(${Screen.displayName || Screen.name || 'Screen'})`;
+  return Protected;
+}
 
 // Nút tab: có hiệu ứng hover (web) và rung nhẹ khi chuyển tab (điện thoại)
 function TabBarButton(props) {
@@ -119,9 +137,22 @@ function MainTabNavigator() {
   );
 }
 
+const ProtectedMainTabs = requireAuth(MainTabNavigator);
+const ProtectedTopicDetail = requireAuth(TopicDetailScreen);
+const ProtectedLessonDetail = requireAuth(LessonDetailScreen);
+const ProtectedSignDetail = requireAuth(SignDetailScreen);
+const ProtectedAICamera = requireAuth(AICameraScreen);
+const ProtectedQuiz = requireAuth(QuizScreen);
+
 export default function AppNavigator() {
+  // Backend trả 401 cho một request có token -> phiên hết hạn, quay về Đăng nhập
+  useEffect(() => {
+    setUnauthorizedHandler(resetToLogin);
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         initialRouteName="Login"
         screenOptions={{
@@ -131,16 +162,16 @@ export default function AppNavigator() {
       >
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
-        <Stack.Screen name="MainTabs" component={MainTabNavigator} />
-        <Stack.Screen name="TopicDetail" component={TopicDetailScreen} />
-        <Stack.Screen name="LessonDetail" component={LessonDetailScreen} />
-        <Stack.Screen name="SignDetail" component={SignDetailScreen} />
+        <Stack.Screen name="MainTabs" component={ProtectedMainTabs} />
+        <Stack.Screen name="TopicDetail" component={ProtectedTopicDetail} />
+        <Stack.Screen name="LessonDetail" component={ProtectedLessonDetail} />
+        <Stack.Screen name="SignDetail" component={ProtectedSignDetail} />
         <Stack.Screen
           name="AICamera"
-          component={AICameraScreen}
+          component={ProtectedAICamera}
           options={{ animation: 'fade' }}
         />
-        <Stack.Screen name="Quiz" component={QuizScreen} />
+        <Stack.Screen name="Quiz" component={ProtectedQuiz} />
       </Stack.Navigator>
     </NavigationContainer>
   );

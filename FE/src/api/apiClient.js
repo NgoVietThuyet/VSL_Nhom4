@@ -74,6 +74,12 @@ export const clearAuth = () => {
   currentUser = null;
 };
 
+// Gọi khi Backend trả 401 cho request đang mang token (phiên hết hạn / tài khoản bị khóa)
+let unauthorizedHandler = null;
+export const setUnauthorizedHandler = (fn) => {
+  unauthorizedHandler = fn;
+};
+
 // Hàm gửi request tiện ích với cơ chế tự động tìm máy chủ Backend
 async function request(endpoint, options = {}) {
   const candidates = activeBaseUrl ? [activeBaseUrl] : getCandidateBaseUrls();
@@ -118,6 +124,11 @@ async function request(endpoint, options = {}) {
       if (!response.ok) {
         // Lỗi từ Backend (400, 401, 403, 500) -> URL này kết nối được
         activeBaseUrl = base;
+        if (response.status === 401 && currentToken && !endpoint.startsWith('/auth/login')) {
+          clearAuth();
+          if (unauthorizedHandler) unauthorizedHandler();
+          throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        }
         const errorMessage = data?.message || `Lỗi HTTP ${response.status}`;
         throw new Error(errorMessage);
       }
@@ -283,14 +294,21 @@ export async function apiSubmitPractice() {
   throw new Error('Hãy sử dụng phiên luyện và gửi ảnh để hệ thống đánh giá.');
 }
 
-// 12. API Cập nhật tiến độ học ký hiệu
-export async function apiUpdateSignProgress(signId, status, masteryScore = 100) {
+// 12. Tiến độ học ký hiệu của người dùng hiện tại
+// Trả về { status: 'unlearned' | 'review' | 'mastered', masteryScore, ... }; khách -> 'unlearned'
+export async function apiGetSignProgress(signId) {
+  const res = await request(`/signs/${signId}/progress`, { method: 'GET' });
+  return res?.data;
+}
+
+// Cập nhật trạng thái; kết quả kèm thưởng { xpGained, totalXp, level, leveledUp, streakDays }
+export async function apiUpdateSignProgress(signId, status, masteryScore = null) {
   const res = await request(`/signs/${signId}/progress`, {
     method: 'POST',
     body: JSON.stringify({
       signId,
       status, // 'unlearned' | 'review' | 'mastered'
-      masteryScore,
+      ...(masteryScore != null ? { masteryScore } : {}),
     }),
   });
   return res?.data;

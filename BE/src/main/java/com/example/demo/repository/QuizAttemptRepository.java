@@ -13,6 +13,12 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     List<QuizAttempt> findTop50ByOrderByStartedAtDesc();
     List<QuizAttempt> findTop10ByOrderByStartedAtDesc();
 
+    // Số câu đúng cao nhất của một học viên trong một bộ đề (null = chưa làm lần nào)
+    @org.springframework.data.jpa.repository.Query(
+            "select max(q.correctAnswers) from QuizAttempt q where q.user.userId = :userId and q.quiz.quizId = :quizId")
+    Integer findBestCorrectAnswers(@org.springframework.data.repository.query.Param("userId") Long userId,
+                                   @org.springframework.data.repository.query.Param("quizId") Long quizId);
+
     // Mỗi phần tử: [quizId, số lượt, điểm trung bình]
     @org.springframework.data.jpa.repository.Query(
             "select q.quiz.quizId, count(q), avg(q.score) from QuizAttempt q where q.quiz is not null group by q.quiz.quizId")

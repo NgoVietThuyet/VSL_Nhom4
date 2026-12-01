@@ -81,15 +81,17 @@ export default function RegisterScreen({ navigation }) {
       );
 
       const registeredUser = res?.data?.user;
+      if (!res?.data?.accessToken) {
+        // Không có token thì không vào được app (không có chế độ khách) -> đăng nhập lại
+        notify('Đăng ký thành công 🎉', 'Vui lòng đăng nhập bằng tài khoản vừa tạo.');
+        navigation.canGoBack() ? navigation.goBack() : navigation.replace('Login');
+        return;
+      }
+      // Vào thẳng app (notify không hỗ trợ nút bấm nên không chờ người dùng bấm "Bắt đầu")
+      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
       notify(
         'Đăng ký thành công 🎉',
-        `Chào mừng ${registeredUser?.fullName || fullName} đã gia nhập cộng đồng Ký Hiệu Việt!`,
-        [
-          {
-            text: 'Bắt đầu học ngay',
-            onPress: () => navigation.replace('MainTabs'),
-          },
-        ]
+        `Chào mừng ${registeredUser?.fullName || fullName} đã gia nhập cộng đồng Ký Hiệu Việt!`
       );
     } catch (err) {
       notify('Đăng ký thất bại', err.message || 'Không thể tạo tài khoản. Vui lòng thử lại sau.');
@@ -113,7 +115,7 @@ export default function RegisterScreen({ navigation }) {
           <View style={styles.topBar}>
             <Touchable
               style={styles.backButton}
-              onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login')}
+              onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.replace('Login')}
               activeOpacity={0.7}
             >
               <MaterialIcons name="arrow-back" size={24} color={COLORS.onSurface} />
@@ -300,39 +302,12 @@ export default function RegisterScreen({ navigation }) {
               )}
             </Touchable>
 
-            {/* Divider */}
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>Hoặc đăng ký nhanh</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            {/* Alternative Auth Buttons */}
-            <View style={styles.socialRow}>
-              <Touchable
-                style={styles.socialButton}
-                onPress={() => notify('Google', 'Tính năng đăng ký qua Google đang được tích hợp.')}
-                activeOpacity={0.8}
-              >
-                <MaterialIcons name="g-mobiledata" size={28} color={COLORS.secondaryContainer} />
-                <Text style={styles.socialButtonText}>Google</Text>
-              </Touchable>
-
-              <Touchable
-                style={styles.socialButton}
-                onPress={() => notify('Khách', 'Bạn có thể dùng tính năng Trải nghiệm nhanh ở màn hình Đăng nhập.')}
-                activeOpacity={0.8}
-              >
-                <MaterialIcons name="bolt" size={22} color={COLORS.tertiary} />
-                <Text style={styles.socialButtonText}>Dùng thử</Text>
-              </Touchable>
-            </View>
           </View>
 
           {/* Footer: Already have an account */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>Đã có tài khoản? </Text>
-            <Touchable onPress={() => navigation.navigate('Login')}>
+            <Touchable onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.replace('Login')}>
               <Text style={styles.loginLink}>Đăng nhập ngay</Text>
             </Touchable>
           </View>
@@ -524,43 +499,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.onPrimary,
     letterSpacing: 0.5,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: SPACING.lg,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.surfaceContainerHighest,
-  },
-  dividerText: {
-    paddingHorizontal: SPACING.md,
-    fontSize: 12,
-    color: COLORS.outline,
-    fontWeight: '500',
-  },
-  socialRow: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  socialButton: {
-    flex: 1,
-    height: 46,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceContainerHighest,
-    backgroundColor: COLORS.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  socialButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.onSurface,
   },
   footer: {
     flexDirection: 'row',
