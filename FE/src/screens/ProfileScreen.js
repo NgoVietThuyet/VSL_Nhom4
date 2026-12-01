@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
 import { apiGetMe, apiGetDashboard, clearAuth, getCurrentUser } from '../api/apiClient';
@@ -38,9 +39,12 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
+  // Tải lại mỗi khi mở tab Hồ sơ -> thấy ngay XP, cấp độ, chuỗi ngày vừa thay đổi
+  useFocusEffect(
+    useCallback(() => {
+      fetchProfile();
+    }, [])
+  );
 
   const handleLogout = () => {
     Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [

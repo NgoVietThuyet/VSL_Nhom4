@@ -34,6 +34,7 @@ public class QuizSetService {
     private final TopicRepository topicRepository;
     private final SignRepository signRepository;
     private final UserRepository userRepository;
+    private final LearnerRewardService learnerRewardService;
 
     // ───────────────────────────── Admin ─────────────────────────────
 
@@ -233,8 +234,12 @@ public class QuizSetService {
         boolean passed = score.compareTo(BigDecimal.valueOf(quiz.getPassScore())) >= 0;
 
         Long attemptId = null;
+        Map<String, Object> reward = null;
         User user = userEmail != null ? userRepository.findByEmail(userEmail).orElse(null) : null;
         if (user != null) {
+            // Chỉ thưởng XP cho số câu đúng vượt kỷ lục cũ của học viên ở bộ đề này
+            Integer previousBest = quizAttemptRepository.findBestCorrectAnswers(user.getUserId(), quiz.getQuizId());
+            int newlyCorrect = Math.max(0, correctCount - (previousBest != null ? previousBest : 0));
             LocalDateTime now = LocalDateTime.now();
             QuizAttempt attempt = QuizAttempt.builder()
                     .user(user)
@@ -247,6 +252,7 @@ public class QuizSetService {
                     .completedAt(now)
                     .build();
             attemptId = quizAttemptRepository.save(attempt).getAttemptId();
+            reward = learnerRewardService.reward(user, newlyCorrect * LearnerRewardService.XP_PER_QUIZ_CORRECT);
         }
 
         Map<String, Object> res = new LinkedHashMap<>();
@@ -260,6 +266,7 @@ public class QuizSetService {
         res.put("passScore", quiz.getPassScore());
         res.put("passed", passed);
         res.put("saved", attemptId != null);
+        res.put("reward", reward);
         res.put("results", results);
         return res;
     }

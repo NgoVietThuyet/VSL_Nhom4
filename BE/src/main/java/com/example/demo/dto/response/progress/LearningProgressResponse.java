@@ -22,4 +22,11 @@ public class LearningProgressResponse {
     private BigDecimal masteryScore;
     private LocalDateTime lastStudiedAt;
     private LocalDateTime updatedAt;
+
+    // Thưởng sau khi cập nhật (null khi chỉ đọc trạng thái)
+    private Integer xpGained;
+    private Integer totalXp;
+    private Integer level;
+    private Boolean leveledUp;
+    private Integer streakDays;
 }

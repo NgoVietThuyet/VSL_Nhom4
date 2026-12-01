@@ -53,8 +53,20 @@ public class SignController {
                 org.springframework.http.HttpStatus.GONE, "Sử dụng /practice-sessions để đánh giá ảnh thực tế");
     }
 
+    @GetMapping("/{signId}/progress")
+    @Operation(summary = "Lấy trạng thái học của tôi với ký hiệu", description = "Khách hoặc chưa học trả về unlearned")
+    public ResponseEntity<CommonResponse<LearningProgressResponse>> getProgress(
+            @PathVariable Long signId,
+            Authentication authentication
+    ) {
+        String userEmail = authentication != null
+                && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)
+                ? authentication.getName() : null;
+        return ResponseEntity.ok(CommonResponse.success(signService.getProgress(signId, userEmail), "Lấy tiến độ học thành công"));
+    }
+
     @PostMapping("/{signId}/progress")
-    @Operation(summary = "Cập nhật trạng thái tiến độ học ký hiệu", description = "Đánh dấu trạng thái unlearned, review hoặc mastered")
+    @Operation(summary = "Cập nhật trạng thái tiến độ học ký hiệu", description = "Đánh dấu trạng thái unlearned, review hoặc mastered; lần đầu thuộc được cộng XP")
     public ResponseEntity<CommonResponse<LearningProgressResponse>> updateProgress(
             @PathVariable Long signId,
             @Valid @RequestBody ProgressUpdateRequest request,

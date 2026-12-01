@@ -283,14 +283,21 @@ export async function apiSubmitPractice() {
   throw new Error('Hãy sử dụng phiên luyện và gửi ảnh để hệ thống đánh giá.');
 }
 
-// 12. API Cập nhật tiến độ học ký hiệu
-export async function apiUpdateSignProgress(signId, status, masteryScore = 100) {
+// 12. Tiến độ học ký hiệu của người dùng hiện tại
+// Trả về { status: 'unlearned' | 'review' | 'mastered', masteryScore, ... }; khách -> 'unlearned'
+export async function apiGetSignProgress(signId) {
+  const res = await request(`/signs/${signId}/progress`, { method: 'GET' });
+  return res?.data;
+}
+
+// Cập nhật trạng thái; kết quả kèm thưởng { xpGained, totalXp, level, leveledUp, streakDays }
+export async function apiUpdateSignProgress(signId, status, masteryScore = null) {
   const res = await request(`/signs/${signId}/progress`, {
     method: 'POST',
     body: JSON.stringify({
       signId,
       status, // 'unlearned' | 'review' | 'mastered'
-      masteryScore,
+      ...(masteryScore != null ? { masteryScore } : {}),
     }),
   });
   return res?.data;

@@ -239,6 +239,7 @@ export default function QuizScreen({ navigation }) {
         passScore: res.passScore,
         passed: res.passed,
         saved: res.saved,
+        reward: res.reward || null,
       });
     } catch (err) {
       console.warn('Lỗi nộp bài Quiz:', err.message);
@@ -449,6 +450,13 @@ export default function QuizScreen({ navigation }) {
                 {result.score}% · {passed ? 'Đạt yêu cầu' : `Cần ≥ ${result.passScore}% để đạt`}
               </Text>
             </View>
+          )}
+          {activeQuiz && result.reward && (
+            <Text style={styles.rewardLine}>
+              {result.reward.xpGained > 0
+                ? `+${result.reward.xpGained} XP${result.reward.leveledUp ? ` · Lên cấp ${result.reward.level}!` : ''}`
+                : 'Chưa vượt kỷ lục cũ của bạn ở bộ đề này nên không cộng thêm XP.'}
+            </Text>
           )}
           {activeQuiz && (
             <Text style={styles.savedNote}>
@@ -770,6 +778,13 @@ const styles = StyleSheet.create({
   passPillText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  rewardLine: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.tertiaryContainer,
+    textAlign: 'center',
+    marginTop: SPACING.sm,
   },
   savedNote: {
     fontSize: 12,
