@@ -165,6 +165,14 @@ export default function TopicDetailScreen({ route, navigation }) {
                   {FEATURES.aiCamera ? 'Luyện AI' : `Luyện AI · ${COMING_SOON_LABEL}`}
                 </Text>
               </Touchable>
+
+              <Touchable
+                style={styles.aiPracticeBtn}
+                onPress={() => navigation.navigate('Quiz', { topicId, topicName: topic.title })}
+              >
+                <MaterialIcons name="quiz" size={20} color={COLORS.primary} />
+                <Text style={styles.aiPracticeText}>Quiz</Text>
+              </Touchable>
             </View>
           )}
         </View>

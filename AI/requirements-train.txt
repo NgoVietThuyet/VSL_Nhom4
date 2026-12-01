@@ -1,0 +1,3 @@
+-r requirements.txt
+# Only for training.train_mlp; the AI service itself does not import scikit-learn.
+scikit-learn==1.5.2

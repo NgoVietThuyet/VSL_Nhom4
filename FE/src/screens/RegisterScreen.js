@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { notify } from '../utils/notify';
 import { apiRegister } from '../api/apiClient';
 import Touchable from '../components/Touchable';
 
@@ -29,38 +30,38 @@ export default function RegisterScreen({ navigation }) {
 
   const validateForm = () => {
     if (!fullName.trim()) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập họ và tên của bạn.');
+      notify('Thiếu thông tin', 'Vui lòng nhập họ và tên của bạn.');
       return false;
     }
 
     if (!email.trim()) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập địa chỉ email.');
+      notify('Thiếu thông tin', 'Vui lòng nhập địa chỉ email.');
       return false;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      Alert.alert('Email không hợp lệ', 'Vui lòng nhập đúng định dạng email (ví dụ: name@gmail.com).');
+      notify('Email không hợp lệ', 'Vui lòng nhập đúng định dạng email (ví dụ: name@gmail.com).');
       return false;
     }
 
     if (!password) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập mật khẩu.');
+      notify('Thiếu thông tin', 'Vui lòng nhập mật khẩu.');
       return false;
     }
 
     if (password.length < 6) {
-      Alert.alert('Mật khẩu quá ngắn', 'Mật khẩu phải có tối thiểu 6 ký tự để đảm bảo bảo mật.');
+      notify('Mật khẩu quá ngắn', 'Mật khẩu phải có tối thiểu 6 ký tự để đảm bảo bảo mật.');
       return false;
     }
 
     if (password !== confirmPassword) {
-      Alert.alert('Mật khẩu không khớp', 'Mật khẩu xác nhận không trùng khớp với mật khẩu đã nhập.');
+      notify('Mật khẩu không khớp', 'Mật khẩu xác nhận không trùng khớp với mật khẩu đã nhập.');
       return false;
     }
 
     if (!agreeTerms) {
-      Alert.alert('Điều khoản', 'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật.');
+      notify('Điều khoản', 'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật.');
       return false;
     }
 
@@ -80,7 +81,7 @@ export default function RegisterScreen({ navigation }) {
       );
 
       const registeredUser = res?.data?.user;
-      Alert.alert(
+      notify(
         'Đăng ký thành công 🎉',
         `Chào mừng ${registeredUser?.fullName || fullName} đã gia nhập cộng đồng Ký Hiệu Việt!`,
         [
@@ -91,7 +92,7 @@ export default function RegisterScreen({ navigation }) {
         ]
       );
     } catch (err) {
-      Alert.alert('Đăng ký thất bại', err.message || 'Không thể tạo tài khoản. Vui lòng thử lại sau.');
+      notify('Đăng ký thất bại', err.message || 'Không thể tạo tài khoản. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
@@ -310,7 +311,7 @@ export default function RegisterScreen({ navigation }) {
             <View style={styles.socialRow}>
               <Touchable
                 style={styles.socialButton}
-                onPress={() => Alert.alert('Google', 'Tính năng đăng ký qua Google đang được tích hợp.')}
+                onPress={() => notify('Google', 'Tính năng đăng ký qua Google đang được tích hợp.')}
                 activeOpacity={0.8}
               >
                 <MaterialIcons name="g-mobiledata" size={28} color={COLORS.secondaryContainer} />
@@ -319,7 +320,7 @@ export default function RegisterScreen({ navigation }) {
 
               <Touchable
                 style={styles.socialButton}
-                onPress={() => Alert.alert('Khách', 'Bạn có thể dùng tính năng Trải nghiệm nhanh ở màn hình Đăng nhập.')}
+                onPress={() => notify('Khách', 'Bạn có thể dùng tính năng Trải nghiệm nhanh ở màn hình Đăng nhập.')}
                 activeOpacity={0.8}
               >
                 <MaterialIcons name="bolt" size={22} color={COLORS.tertiary} />

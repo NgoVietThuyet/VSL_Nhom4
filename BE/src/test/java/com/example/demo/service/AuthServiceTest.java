@@ -33,6 +33,9 @@ class AuthServiceTest {
     @Mock
     private UserMapper userMapper;
 
+    @Mock
+    private com.example.demo.shared.auth.AccessTokenService accessTokenService;
+
     @InjectMocks
     private AuthServiceImpl authService;
 
@@ -79,13 +82,14 @@ class AuthServiceTest {
         when(userMapper.toEntity(registerRequest)).thenReturn(mockUser);
         when(userRepository.save(any(User.class))).thenReturn(mockUser);
         when(userMapper.toUserResponse(mockUser)).thenReturn(mockUserResponse);
+        when(accessTokenService.issue(100L)).thenReturn("signed-test-token");
 
         // Act
         AuthResponse response = authService.register(registerRequest);
 
         // Assert
         assertNotNull(response);
-        assertEquals("100", response.getAccessToken());
+        assertEquals("signed-test-token", response.getAccessToken());
         assertEquals("Bearer", response.getTokenType());
         assertEquals("nguyenvanan@gmail.com", response.getUser().getEmail());
 
@@ -116,13 +120,14 @@ class AuthServiceTest {
 
         when(userRepository.findByEmail("nguyenvanan@gmail.com")).thenReturn(Optional.of(mockUser));
         when(userMapper.toUserResponse(mockUser)).thenReturn(mockUserResponse);
+        when(accessTokenService.issue(100L)).thenReturn("signed-test-token");
 
         // Act
         AuthResponse response = authService.login(loginRequest);
 
         // Assert
         assertNotNull(response);
-        assertEquals("100", response.getAccessToken());
+        assertEquals("signed-test-token", response.getAccessToken());
         assertEquals("nguyenvanan@gmail.com", response.getUser().getEmail());
     }
 

@@ -1,0 +1,9 @@
+fastapi==0.115.12
+uvicorn==0.34.2
+python-multipart==0.0.20
+mediapipe==0.10.21
+Pillow==11.2.1
+numpy==1.26.4
+jax==0.4.38
+jaxlib==0.4.38
+opencv-contrib-python==4.11.0.86

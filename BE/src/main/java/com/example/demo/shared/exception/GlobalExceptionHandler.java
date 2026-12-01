@@ -64,6 +64,23 @@ public class GlobalExceptionHandler {
                 .body(CommonResponse.error(HttpStatus.FORBIDDEN.value(), "Bạn không có quyền thực hiện thao tác này"));
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<CommonResponse<Object>> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(CommonResponse.error(ex.getStatusCode().value(), ex.getReason()));
+    }
+
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<CommonResponse<Object>> handleMalformedRequest(Exception ex) {
+        return ResponseEntity.badRequest().body(CommonResponse.error(400, "Tham số hoặc ảnh đầu vào không hợp lệ"));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<CommonResponse<Object>> handleLargeUpload(Exception ex) {
+        return ResponseEntity.status(413).body(CommonResponse.error(413, "Ảnh hoặc tệp vượt giới hạn dung lượng"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<CommonResponse<Object>> handleGeneralException(Exception exception) {
         return ResponseEntity

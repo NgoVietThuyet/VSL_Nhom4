@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { notify } from '../utils/notify';
 import { apiLogin } from '../api/apiClient';
 import Touchable from '../components/Touchable';
 
@@ -25,7 +26,7 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = async () => {
     if (!identifier.trim() || !password) {
-      Alert.alert('Thông báo', 'Vui lòng nhập đầy đủ email và mật khẩu.');
+      notify('Thông báo', 'Vui lòng nhập đầy đủ email và mật khẩu.');
       return;
     }
 
@@ -35,7 +36,7 @@ export default function LoginScreen({ navigation }) {
       // Chuyển hướng sang màn hình Trang chủ (MainTabs)
       navigation.replace('MainTabs');
     } catch (err) {
-      Alert.alert('Đăng nhập thất bại', err.message || 'Email hoặc mật khẩu không chính xác.');
+      notify('Đăng nhập thất bại', err.message || 'Email hoặc mật khẩu không chính xác.');
     } finally {
       setLoading(false);
     }
@@ -158,7 +159,7 @@ export default function LoginScreen({ navigation }) {
             </Touchable>
 
             <Touchable
-              onPress={() => Alert.alert('Quên mật khẩu', 'Vui lòng kiểm tra email để đặt lại mật khẩu.')}
+              onPress={() => notify('Quên mật khẩu', 'Vui lòng kiểm tra email để đặt lại mật khẩu.')}
             >
               <Text style={styles.forgotText}>Quên mật khẩu?</Text>
             </Touchable>

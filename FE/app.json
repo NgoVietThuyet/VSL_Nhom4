@@ -25,7 +25,15 @@
           "resizeMode": "contain"
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép VietSign dùng camera để luyện ký tự VSL.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ]
     ]
   }
 }

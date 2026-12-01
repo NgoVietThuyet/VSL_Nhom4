@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class QuizService {
+public class QuizSetService {
 
     private static final String[] LABELS = {"A", "B", "C", "D"};
     private static final int MIN_OPTIONS = 2;

@@ -1,7 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.request.quiz.QuizAnswerRequest;
-import com.example.demo.service.QuizService;
+import com.example.demo.service.QuizSetService;
 import com.example.demo.shared.response.CommonResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,12 +15,12 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/v1/quizzes")
+@RequestMapping("/api/v1/quiz-sets")
 @RequiredArgsConstructor
-@Tag(name = "Quiz", description = "Học viên làm các bộ đề Quiz do admin tạo")
-public class QuizController {
+@Tag(name = "Quiz Sets", description = "Học viên làm các bộ đề Quiz do admin tạo")
+public class QuizSetController {
 
-    private final QuizService quizService;
+    private final QuizSetService quizService;
 
     @GetMapping
     @Operation(summary = "Danh sách bộ đề đã xuất bản")

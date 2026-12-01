@@ -149,7 +149,6 @@ public class SignServiceImpl implements SignService {
             User user = userRepository.findByEmail(userEmail).orElse(null);
             if (user != null) return user;
         }
-        return userRepository.findAll().stream().findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Chưa có thông tin người dùng trong hệ thống"));
+        throw new com.example.demo.shared.exception.AppException(com.example.demo.shared.exception.ErrorCode.UNAUTHENTICATED);
     }
 }

@@ -32,6 +32,10 @@ dependencies {
 	// PostgreSQL JDBC Driver (Neon / Supabase)
 	runtimeOnly 'org.postgresql:postgresql'
 
+	// Tự chạy các file src/main/resources/db/migration/V*.sql khi khởi động (không cần psql thủ công)
+	implementation 'org.flywaydb:flyway-core'
+	implementation 'org.flywaydb:flyway-database-postgresql'
+
 	// Microsoft SQL Server JDBC Driver (Dự phòng)
 	runtimeOnly 'com.microsoft.sqlserver:mssql-jdbc'
 
@@ -49,6 +53,8 @@ dependencies {
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.springframework.security:spring-security-test'
+	// Postgres tạm cho test migration, không cần cài Postgres/Docker
+	testImplementation 'io.zonky.test:embedded-postgres:2.0.7'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

@@ -29,21 +29,27 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/api/v1/auth/**",
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/v1/public/**",
-                                "/api/v1/dashboard/**",
+
                                 "/api/v1/topics/**",
                                 "/api/v1/lessons/**",
                                 "/api/v1/signs/**",
-                                "/api/v1/quizzes/**",
+                                "/api/v1/quiz-sets/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                "/api/v1/recognition/capabilities",
                                 "/error"
                         ).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/quiz-sets/*/submit", "/api/v1/quiz-sets/*/questions/*/check").permitAll()
                         .requestMatchers("/api/v1/admin/**", "/api/v1/files/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
+                )
+                .exceptionHandling(errors -> errors
+                    .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
+                    .accessDeniedHandler((req, res, ex) -> res.sendError(403))
                 )
                 .addFilterBefore(tokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

@@ -5,7 +5,7 @@ import com.example.demo.entities.QuizAttempt;
 import com.example.demo.entities.Sign;
 import com.example.demo.repository.QuizAttemptRepository;
 import com.example.demo.repository.QuizRepository;
-import com.example.demo.service.QuizService;
+import com.example.demo.service.QuizSetService;
 import com.example.demo.repository.SignRepository;
 import com.example.demo.repository.TopicRepository;
 import com.example.demo.shared.response.CommonResponse;
@@ -32,7 +32,7 @@ public class AdminQuizController {
     private final TopicRepository topicRepository;
     private final SignRepository signRepository;
     private final QuizRepository quizRepository;
-    private final QuizService quizService;
+    private final QuizSetService quizService;
 
     // ─────────────────────── Bộ đề Quiz (CRUD) ───────────────────────
 
