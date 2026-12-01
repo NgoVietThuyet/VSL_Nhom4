@@ -6,15 +6,27 @@ import {
   ScrollView,
   Image,
   Switch,
-  Alert,
   RefreshControl,
+  Platform,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
-import { apiGetMe, apiGetDashboard, clearAuth, getCurrentUser } from '../api/apiClient';
+import { apiGetMe, apiGetDashboard, apiGetAchievements, clearAuth, getCurrentUser } from '../api/apiClient';
+import { pickAndUploadAvatar } from '../utils/avatar';
+import { setHapticsEnabled, isHapticsEnabled, feedback } from '../utils/feedback';
+import { FEATURES } from '../constants/features';
+
+// Hạng theo cấp độ (cấp tăng mỗi level * 500 XP)
+const RANKS = [
+  { minLevel: 20, name: 'Kim Cương', color: '#3b82f6' },
+  { minLevel: 10, name: 'Vàng', color: '#b7791f' },
+  { minLevel: 5, name: 'Bạc', color: '#64748b' },
+  { minLevel: 1, name: 'Đồng', color: '#9c4a1a' },
+];
+const rankOf = (level) => RANKS.find((r) => level >= r.minLevel) || RANKS[RANKS.length - 1];
 import Touchable from '../components/Touchable';
 import { resetToLogin } from '../navigation/navigationRef';
 import { confirmAction } from '../utils/notify';
@@ -23,17 +35,22 @@ export default function ProfileScreen({ navigation }) {
   const [profile, setProfile] = useState(getCurrentUser());
   const [courseOverview, setCourseOverview] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [hapticFeedback, setHapticFeedback] = useState(true);
-  const [dailyReminder, setDailyReminder] = useState(true);
-  const [offlineMode, setOfflineMode] = useState(false);
+  const [achievements, setAchievements] = useState(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [hapticFeedback, setHapticFeedback] = useState(isHapticsEnabled());
 
   const fetchProfile = async () => {
     try {
-      const [data, dashboard] = await Promise.all([apiGetMe(), apiGetDashboard()]);
+      const [data, dashboard, ach] = await Promise.all([
+        apiGetMe(),
+        apiGetDashboard(),
+        apiGetAchievements().catch(() => null),
+      ]);
       if (data) {
         setProfile(data);
       }
       setCourseOverview(dashboard?.courseOverview || null);
+      setAchievements(ach);
     } catch (err) {
       console.warn('Lỗi lấy thông tin cá nhân:', err.message);
     } finally {
@@ -47,6 +64,20 @@ export default function ProfileScreen({ navigation }) {
       fetchProfile();
     }, [])
   );
+
+  const changeAvatar = async () => {
+    if (uploadingAvatar) return;
+    setUploadingAvatar(true);
+    const updated = await pickAndUploadAvatar();
+    setUploadingAvatar(false);
+    if (updated) setProfile((p) => ({ ...p, ...updated }));
+  };
+
+  const toggleHaptics = (value) => {
+    setHapticFeedback(value);
+    setHapticsEnabled(value);
+    if (value) feedback.light();
+  };
 
   const handleLogout = () => {
     confirmAction('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', 'Đăng xuất', () => {
@@ -65,6 +96,8 @@ export default function ProfileScreen({ navigation }) {
   const nextXp = userLevel * 500;
   const xpPercent = Math.min(100, Math.round((userXp / nextXp) * 100));
   const streakDays = profile?.streakDays ?? 0;
+  const rank = rankOf(userLevel);
+  const badges = achievements?.badges || [];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -73,7 +106,8 @@ export default function ProfileScreen({ navigation }) {
         <Text style={styles.headerTitle}>Hồ Sơ & Thành Tích</Text>
         <Touchable
           style={styles.settingsBtn}
-          onPress={() => Alert.alert('Cài đặt', 'Cài đặt tài khoản nâng cao.')}
+          onPress={() => navigation.navigate('EditProfile')}
+          accessibilityLabel="Cài đặt tài khoản"
         >
           <MaterialIcons name="settings" size={22} color={COLORS.onSurface} />
         </Touchable>
@@ -107,9 +141,15 @@ export default function ProfileScreen({ navigation }) {
               )}
               <Touchable
                 style={styles.editAvatarMini}
-                onPress={() => Alert.alert('Ảnh đại diện', 'Đổi ảnh đại diện')}
+                onPress={changeAvatar}
+                disabled={uploadingAvatar}
+                accessibilityLabel="Đổi ảnh đại diện"
               >
-                <MaterialIcons name="edit" size={14} color="#fff" />
+                {uploadingAvatar ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <MaterialIcons name="edit" size={14} color="#fff" />
+                )}
               </Touchable>
             </View>
 
@@ -148,9 +188,9 @@ export default function ProfileScreen({ navigation }) {
 
             <View style={styles.xpFooterRow}>
               <Text style={styles.xpNextLevelText}>
-                {nextXp > userXp ? `Chỉ còn ${nextXp - userXp} XP để lên Cấp ${userLevel + 1}` : 'Đã đạt cấp độ tối đa'}
+                {nextXp > userXp ? `Chỉ còn ${nextXp - userXp} XP để lên Cấp ${userLevel + 1}` : `Đã đủ XP lên Cấp ${userLevel + 1} ở lần học tới`}
               </Text>
-              <Text style={styles.xpRankText}>{userXp > 1000 ? 'Hạng Bạc VSL' : 'Hạng Đồng VSL'}</Text>
+              <Text style={[styles.xpRankText, { color: rank.color }]}>Hạng {rank.name} VSL</Text>
             </View>
           </View>
         </View>
@@ -180,14 +220,24 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.tileLabel}>Ký hiệu đã thuộc</Text>
           </View>
 
-          {/* Tile 3: AI Accuracy */}
-          <View style={styles.bentoTile}>
-            <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
-              <MaterialIcons name="neurology" size={22} color={COLORS.tertiary} />
+          {/* Tile 3: AI Camera (khi bật) hoặc số bộ đề Quiz đã đạt */}
+          {FEATURES.aiCamera ? (
+            <View style={styles.bentoTile}>
+              <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
+                <MaterialIcons name="neurology" size={22} color={COLORS.tertiary} />
+              </View>
+              <Text style={styles.tileBigNumber}>{courseOverview?.aiAccuracy ?? 0}%</Text>
+              <Text style={styles.tileLabel}>Độ chuẩn AI khớp</Text>
             </View>
-            <Text style={styles.tileBigNumber}>{courseOverview?.aiAccuracy ?? 0}%</Text>
-            <Text style={styles.tileLabel}>Độ chuẩn AI khớp</Text>
-          </View>
+          ) : (
+            <View style={styles.bentoTile}>
+              <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
+                <MaterialIcons name="task-alt" size={22} color={COLORS.tertiary} />
+              </View>
+              <Text style={styles.tileBigNumber}>{achievements?.stats?.quizzesPassed ?? 0} bộ</Text>
+              <Text style={styles.tileLabel}>Bộ đề Quiz đã đạt</Text>
+            </View>
+          )}
 
           {/* Tile 4: Total XP */}
           <View style={styles.bentoTile}>
@@ -196,17 +246,41 @@ export default function ProfileScreen({ navigation }) {
             </View>
             <Text style={styles.tileBigNumber}>{userXp.toLocaleString()}</Text>
             <Text style={styles.tileLabel}>Tổng điểm XP</Text>
-            <Text style={[styles.tileSubNote, { color: COLORS.secondaryContainer }]}>{userXp > 1000 ? 'Hạng Bạc' : 'Hạng Đồng'}</Text>
+            <Text style={[styles.tileSubNote, { color: rank.color }]}>Hạng {rank.name}</Text>
           </View>
         </View>
 
         {/* Achievements / Badges */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionHeading}>Huy hiệu & Cột mốc</Text>
+          {achievements && (
+            <Text style={styles.updatedTodayText}>
+              {achievements.earnedCount}/{achievements.totalCount} đã đạt
+            </Text>
+          )}
         </View>
 
-        <View style={styles.achievementsCol}>
-          <Text style={styles.achDesc}>Chưa có huy hiệu nào.</Text>
+        <View style={styles.badgeGrid}>
+          {badges.length === 0 && <Text style={styles.achDesc}>Chưa tải được huy hiệu.</Text>}
+          {badges.map((b) => (
+            <View key={b.code} style={[styles.badgeTile, !b.earned && styles.badgeTileLocked]}>
+              <View style={[styles.badgeIcon, b.earned ? styles.badgeIconEarned : styles.badgeIconLocked]}>
+                <MaterialIcons
+                  name={b.earned ? b.icon : 'lock'}
+                  size={22}
+                  color={b.earned ? COLORS.onPrimary : COLORS.outline}
+                />
+              </View>
+              <Text style={styles.badgeTitle} numberOfLines={1}>{b.title}</Text>
+              <Text style={styles.badgeDesc} numberOfLines={2}>{b.description}</Text>
+              {!b.earned && (
+                <View style={styles.badgeTrack}>
+                  <View style={[styles.badgeFill, { width: `${Math.round((b.current / b.target) * 100)}%` }]} />
+                </View>
+              )}
+              <Text style={styles.badgeProgress}>{b.earned ? 'Đã đạt' : `${b.current}/${b.target}`}</Text>
+            </View>
+          ))}
         </View>
 
         {/* Preferences & Settings */}
@@ -215,48 +289,31 @@ export default function ProfileScreen({ navigation }) {
         </View>
 
         <View style={styles.settingsCard}>
-          <View style={styles.settingItemRow}>
+          <Touchable style={styles.settingItemRow} onPress={() => navigation.navigate('EditProfile')}>
             <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Hỗ trợ rung phản hồi</Text>
-              <Text style={styles.settingSub}>Rung xúc giác khi AI nhận diện chính xác</Text>
+              <Text style={styles.settingLabel}>Tài khoản & bảo mật</Text>
+              <Text style={styles.settingSub}>Sửa họ tên, số điện thoại, ảnh đại diện, đổi mật khẩu</Text>
             </View>
-            <Switch
-              value={hapticFeedback}
-              onValueChange={setHapticFeedback}
-              trackColor={{ false: COLORS.surfaceContainerHigh, true: COLORS.primaryFixed }}
-              thumbColor={hapticFeedback ? COLORS.primary : '#fff'}
-            />
-          </View>
+            <MaterialIcons name="chevron-right" size={24} color={COLORS.outline} />
+          </Touchable>
 
-          <View style={styles.settingDivider} />
-
-          <View style={styles.settingItemRow}>
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Nhắc nhở học tập hàng ngày</Text>
-              <Text style={styles.settingSub}>Thông báo vào lúc 20:00 mỗi tối</Text>
-            </View>
-            <Switch
-              value={dailyReminder}
-              onValueChange={setDailyReminder}
-              trackColor={{ false: COLORS.surfaceContainerHigh, true: COLORS.primaryFixed }}
-              thumbColor={dailyReminder ? COLORS.primary : '#fff'}
-            />
-          </View>
-
-          <View style={styles.settingDivider} />
-
-          <View style={styles.settingItemRow}>
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Tải bài học ngoại tuyến</Text>
-              <Text style={styles.settingSub}>Lưu video & bài tập để học không cần mạng</Text>
-            </View>
-            <Switch
-              value={offlineMode}
-              onValueChange={setOfflineMode}
-              trackColor={{ false: COLORS.surfaceContainerHigh, true: COLORS.primaryFixed }}
-              thumbColor={offlineMode ? COLORS.primary : '#fff'}
-            />
-          </View>
+          {Platform.OS !== 'web' && (
+            <>
+              <View style={styles.settingDivider} />
+              <View style={styles.settingItemRow}>
+                <View style={styles.settingTextCol}>
+                  <Text style={styles.settingLabel}>Rung phản hồi</Text>
+                  <Text style={styles.settingSub}>Rung khi trả lời đúng/sai và khi hoàn thành bài</Text>
+                </View>
+                <Switch
+                  value={hapticFeedback}
+                  onValueChange={toggleHaptics}
+                  trackColor={{ false: COLORS.surfaceContainerHigh, true: COLORS.primaryFixed }}
+                  thumbColor={hapticFeedback ? COLORS.primary : '#fff'}
+                />
+              </View>
+            </>
+          )}
         </View>
 
         {/* Logout Button */}
@@ -270,6 +327,65 @@ export default function ProfileScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  badgeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+    marginBottom: SPACING.lg,
+  },
+  badgeTile: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: COLORS.surfaceContainerLowest,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
+    gap: 4,
+    ...SHADOWS.sm,
+  },
+  badgeTileLocked: {
+    backgroundColor: COLORS.surfaceContainerLow,
+  },
+  badgeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  badgeIconEarned: {
+    backgroundColor: COLORS.tertiaryContainer,
+  },
+  badgeIconLocked: {
+    backgroundColor: COLORS.surfaceContainerHigh,
+  },
+  badgeTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.onSurface,
+  },
+  badgeDesc: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    lineHeight: 16,
+    minHeight: 32,
+  },
+  badgeTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.surfaceContainerHigh,
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  badgeFill: {
+    height: '100%',
+    backgroundColor: COLORS.primary,
+  },
+  badgeProgress: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
   avatarPlaceholder: {
     backgroundColor: COLORS.primaryFixed,
     alignItems: 'center',

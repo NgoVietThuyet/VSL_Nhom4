@@ -168,11 +168,54 @@ public class QuizSetService {
 
     // ──────────────────────────── Học viên ────────────────────────────
 
-    public List<Map<String, Object>> listPublished() {
+    /** userEmail != null: kèm kết quả của học viên (myAttempts, myBestScore, myPassed). */
+    public List<Map<String, Object>> listPublished(String userEmail) {
+        User user = userEmail != null ? userRepository.findByEmail(userEmail).orElse(null) : null;
+        Map<Long, Object[]> mine = new HashMap<>();
+        if (user != null) {
+            for (Object[] row : quizAttemptRepository.myStatsByQuiz(user.getUserId())) mine.put((Long) row[0], row);
+        }
         return quizRepository.findPublishedOrdered().stream()
                 .filter(q -> !q.getQuestions().isEmpty())
-                .map(this::summary)
+                .map(q -> {
+                    Map<String, Object> m = summary(q);
+                    if (user != null) {
+                        Object[] s = mine.get(q.getQuizId());
+                        BigDecimal best = s != null ? (BigDecimal) s[2] : null;
+                        m.put("myAttempts", s != null ? s[1] : 0L);
+                        m.put("myBestScore", best != null ? best.setScale(0, RoundingMode.HALF_UP) : null);
+                        m.put("myPassed", best != null && best.compareTo(BigDecimal.valueOf(q.getPassScore())) >= 0);
+                    }
+                    return m;
+                })
                 .collect(Collectors.toList());
+    }
+
+    /** Lịch sử làm bộ đề của học viên (30 lượt gần nhất). */
+    public List<Map<String, Object>> myHistory(String userEmail) {
+        User user = userEmail != null ? userRepository.findByEmail(userEmail).orElse(null) : null;
+        if (user == null) {
+            throw new com.example.demo.shared.exception.AppException(
+                    com.example.demo.shared.exception.ErrorCode.UNAUTHENTICATED);
+        }
+        return quizAttemptRepository.findTop30ByUser_UserIdAndQuizIsNotNullOrderByCompletedAtDesc(user.getUserId())
+                .stream().map(a -> {
+                    Quiz q = a.getQuiz();
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("attemptId", a.getAttemptId());
+                    m.put("quizId", q.getQuizId());
+                    m.put("quizTitle", q.getTitle());
+                    m.put("quizEmoji", q.getEmoji());
+                    m.put("score", a.getScore());
+                    m.put("correctAnswers", a.getCorrectAnswers());
+                    m.put("totalQuestions", a.getTotalQuestions());
+                    m.put("passScore", q.getPassScore());
+                    m.put("passed", a.getScore() != null
+                            && a.getScore().compareTo(BigDecimal.valueOf(q.getPassScore())) >= 0);
+                    m.put("completedAt", a.getCompletedAt() != null ? a.getCompletedAt() : a.getStartedAt());
+                    m.put("published", Boolean.TRUE.equals(q.getIsPublished()));
+                    return m;
+                }).collect(Collectors.toList());
     }
 
     public Map<String, Object> getForLearner(Long id) {

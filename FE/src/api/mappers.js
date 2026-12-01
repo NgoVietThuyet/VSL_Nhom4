@@ -58,7 +58,12 @@ export function mapQuizSummary(q) {
     timeLimitSec: q.timeLimitSec || null,
     passScore: q.passScore ?? 80,
     questionCount: q.questionCount || 0,
+    topicId: q.topicId ?? null,
     topicName: q.topicName || '',
+    // Kết quả của tôi (chỉ có khi đã đăng nhập)
+    myAttempts: q.myAttempts ?? 0,
+    myBestScore: q.myBestScore != null ? Number(q.myBestScore) : null,
+    myPassed: !!q.myPassed,
   };
 }
 
@@ -70,6 +75,7 @@ export function mapQuizQuestion(q) {
     questionId: q.questionId,
     question: q.questionText || '',
     videoThumb: q.videoThumb || null,
+    videoUrl: q.videoUrl || null,
     hint: '',
     options: (q.options || []).map((o) => ({
       id: o.label,

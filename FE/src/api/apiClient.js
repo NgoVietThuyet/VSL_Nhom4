@@ -223,6 +223,36 @@ export async function apiUpdateProfile(payload) {
   return res?.data;
 }
 
+// Đổi ảnh đại diện. asset: kết quả từ expo-image-picker ({ uri, mimeType, fileName })
+export async function apiUploadAvatar(asset) {
+  const form = new FormData();
+  const type = asset.mimeType || 'image/jpeg';
+  const name = asset.fileName || `avatar.${type.split('/')[1] || 'jpg'}`;
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(asset.uri)).blob();
+    form.append('file', blob, name);
+  } else {
+    form.append('file', { uri: asset.uri, name, type });
+  }
+  const res = await request('/me/avatar', { method: 'POST', body: form, timeoutMs: 30000 });
+  if (res?.data) setCurrentUser(res.data);
+  return res?.data;
+}
+
+export async function apiChangePassword(currentPassword, newPassword) {
+  const res = await request('/me/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  return res?.data;
+}
+
+// Huy hiệu & cột mốc: { earnedCount, totalCount, badges: [{ code, title, description, icon, current, target, earned }] }
+export async function apiGetAchievements() {
+  const res = await request('/me/achievements', { method: 'GET' });
+  return res?.data;
+}
+
 // 6. API Lấy danh sách Chủ Đề (lọc theo cấp độ / từ khóa, kèm tiến độ nếu đã đăng nhập)
 export async function apiGetTopics(level = '', search = '') {
   const params = new URLSearchParams();
@@ -331,6 +361,12 @@ export async function apiCheckQuizAnswer(quizId, questionId, optionId) {
     body: JSON.stringify({ questionId, optionId }),
   });
   return res?.data;
+}
+
+// Lịch sử làm bộ đề của tôi (30 lượt gần nhất)
+export async function apiGetQuizHistoryMine() {
+  const res = await request('/quiz-sets/history', { method: 'GET' });
+  return res?.data || [];
 }
 
 // answers: [{ questionId, optionId }]; BE chấm điểm và lưu lượt làm bài nếu đã đăng nhập
