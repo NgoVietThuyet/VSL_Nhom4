@@ -4,14 +4,17 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Image,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { feedback } from '../utils/feedback';
+import Confetti from '../components/Confetti';
+import { PopIn } from '../components/Motion';
+import Touchable from '../components/Touchable';
 import Header from '../components/Header';
 import VideoPlayer from '../components/VideoPlayer';
 import {
@@ -44,6 +47,7 @@ export default function QuizScreen({ navigation, route }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [celebrating, setCelebrating] = useState(false);
   const quizRef = useRef(null);
   quizRef.current = quiz;
 
@@ -92,6 +96,7 @@ export default function QuizScreen({ navigation, route }) {
     try {
       const answer = await apiAnswerQuiz(quiz.id, index, body);
       if (answer.answered) {
+        if (answer.graded) (answer.correct ? feedback.success : feedback.error)();
         // reload so revealed word/media of the answered question are shown
         setQuiz(await apiGetQuiz(quiz.id));
       } else {
@@ -113,7 +118,12 @@ export default function QuizScreen({ navigation, route }) {
     }
     setBusy(true);
     try {
-      setQuiz(await apiCompleteQuiz(quiz.id));
+      const done = await apiCompleteQuiz(quiz.id);
+      setQuiz(done);
+      if (Number(done?.summary?.score) >= 50) {
+        setCelebrating(true);
+        feedback.success();
+      }
     } catch (e) {
       setError(e.message || 'Không nộp được bài.');
     } finally {
@@ -140,10 +150,10 @@ export default function QuizScreen({ navigation, route }) {
           ) : (
             <>
               <Text style={styles.emptyText}>{error || 'Chưa có đủ dữ liệu ký hiệu để tạo bài Quiz.'}</Text>
-              <TouchableOpacity style={[styles.primaryActionButton, { marginTop: SPACING.lg }]}
+              <Touchable style={[styles.primaryActionButton, { marginTop: SPACING.lg }]}
                 onPress={getAuthToken() ? start : () => navigation.navigate('Login')}>
                 <Text style={styles.primaryActionText}>{getAuthToken() ? 'Thử lại' : 'Đăng nhập'}</Text>
-              </TouchableOpacity>
+              </Touchable>
             </>
           )}
         </View>
@@ -159,9 +169,9 @@ export default function QuizScreen({ navigation, route }) {
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <Header title="Kết Quả Bài Quiz" showBack={navigation.canGoBack()} onBack={() => navigation.goBack()} />
         <ScrollView contentContainerStyle={styles.completedContainer}>
-          <View style={styles.trophyCircle}>
+          <PopIn style={styles.trophyCircle}>
             <MaterialIcons name={v.icon} size={64} color={COLORS.secondaryContainer} />
-          </View>
+          </PopIn>
           <Text style={styles.completeTitle}>{v.title}</Text>
           <Text style={styles.completeSub}>{v.sub}</Text>
 
@@ -199,13 +209,14 @@ export default function QuizScreen({ navigation, route }) {
             ))}
           </View>
 
-          <TouchableOpacity style={styles.primaryActionButton} onPress={start}>
+          <Touchable style={styles.primaryActionButton} onPress={start}>
             <Text style={styles.primaryActionText}>Làm bài mới</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.secondaryActionButton} onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}>
+          </Touchable>
+          <Touchable style={styles.secondaryActionButton} onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}>
             <Text style={styles.secondaryActionText}>Về trang chủ</Text>
-          </TouchableOpacity>
+          </Touchable>
         </ScrollView>
+        <Confetti active={celebrating} onDone={() => setCelebrating(false)} />
       </SafeAreaView>
     );
   }
@@ -248,13 +259,13 @@ export default function QuizScreen({ navigation, route }) {
         {q.type === 'PERFORM' ? (
           !isSubmitted && (
             <View style={styles.choicesCol}>
-              <TouchableOpacity style={styles.continueButton} onPress={() => openCamera(q)} disabled={busy}>
+              <Touchable style={styles.continueButton} onPress={() => openCamera(q)} disabled={busy}>
                 <MaterialIcons name="videocam" size={20} color={COLORS.onPrimary} />
                 <Text style={styles.continueButtonText}>Mở camera và thực hiện</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryActionButton} onPress={() => submit({ skip: true })} disabled={busy}>
+              </Touchable>
+              <Touchable style={styles.secondaryActionButton} onPress={() => submit({ skip: true })} disabled={busy}>
                 <Text style={styles.secondaryActionText}>Bỏ qua câu này</Text>
-              </TouchableOpacity>
+              </Touchable>
             </View>
           )
         ) : (
@@ -271,7 +282,7 @@ export default function QuizScreen({ navigation, route }) {
                 cardStyle = styles.choiceCardWrong; badgeStyle = styles.choiceBadgeWrong; textStyle = styles.choiceTextWrong;
               }
               return (
-                <TouchableOpacity
+                <Touchable
                   key={option.id}
                   style={[pictureOptions ? styles.pictureCard : styles.choiceCard, cardStyle]}
                   onPress={() => !isSubmitted && submit({ optionId: option.id })}
@@ -307,7 +318,7 @@ export default function QuizScreen({ navigation, route }) {
                       )}
                     </>
                   )}
-                </TouchableOpacity>
+                </Touchable>
               );
             })}
           </View>
@@ -338,12 +349,12 @@ export default function QuizScreen({ navigation, route }) {
 
       {isSubmitted && (
         <View style={styles.bottomBar}>
-          <TouchableOpacity style={styles.continueButton} onPress={next} activeOpacity={0.85} disabled={busy}>
+          <Touchable style={styles.continueButton} onPress={next} activeOpacity={0.85} disabled={busy}>
             <Text style={styles.continueButtonText}>
               {index + 1 < quiz.questions.length ? 'Tiếp tục câu sau' : 'Nộp bài và xem kết quả'}
             </Text>
             <MaterialIcons name="arrow-forward" size={20} color={COLORS.onPrimary} />
-          </TouchableOpacity>
+          </Touchable>
         </View>
       )}
     </SafeAreaView>
@@ -490,7 +501,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.tertiaryFixed,
   },
   speedPillText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#fff',
     fontWeight: '600',
   },
@@ -526,7 +537,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   hintText: {
-    fontSize: 12,
+    fontSize: 14,
     color: COLORS.onSurfaceVariant,
     marginTop: 6,
   },
@@ -537,8 +548,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: TOUCH.min + 12,
     padding: 14,
     borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    borderColor: COLORS.cardBorder,
     ...SHADOWS.sm,
   },
   choiceCardDefault: {
@@ -605,7 +619,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   correctBannerText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.onTertiary,
   },
@@ -630,9 +644,9 @@ const styles = StyleSheet.create({
     color: COLORS.onSurface,
   },
   feedbackExplanation: {
-    fontSize: 13,
+    fontSize: 14,
     color: COLORS.onSurfaceVariant,
-    lineHeight: 18,
+    lineHeight: 21,
   },
   bottomBar: {
     position: 'absolute',
@@ -724,6 +738,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.sm,
+    ...SHADOWS.md,
   },
   primaryActionText: {
     fontSize: 15,
@@ -732,13 +747,17 @@ const styles = StyleSheet.create({
   },
   secondaryActionButton: {
     width: '100%',
-    height: 44,
+    height: 48,
+    borderRadius: RADIUS.lg,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceContainerLowest,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryActionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.onSurfaceVariant,
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
 });
