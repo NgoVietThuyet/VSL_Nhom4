@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,287 +6,341 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import Header from '../components/Header';
-import { apiGetAllSigns } from '../api/apiClient';
-import { mapSign } from '../api/mappers';
+import VideoPlayer from '../components/VideoPlayer';
+import {
+  apiCreateQuiz,
+  apiGetQuiz,
+  apiAnswerQuiz,
+  apiCompleteQuiz,
+  getAuthToken,
+} from '../api/apiClient';
 
-const QUESTION_COUNT = 5;
-const POINTS_PER_QUESTION = 25;
-const OPTION_IDS = ['A', 'B', 'C', 'D'];
+// Server builds and grades the quiz. The client never sees the answer key before answering.
+const TYPE_LABELS = {
+  WORD_FROM_SIGN: 'Xem ký hiệu, chọn nghĩa',
+  SIGN_FROM_WORD: 'Chọn hình đúng',
+  WORD_FROM_DESCRIPTION: 'Đọc mô tả, đoán ký hiệu',
+  PERFORM: 'Thực hành trước camera',
+};
 
-function shuffle(list) {
-  const arr = [...list];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function verdict(score) {
+  if (score >= 80) return { title: 'XUẤT SẮC!', sub: 'Bạn nắm rất chắc các ký hiệu này.', icon: 'emoji-events' };
+  if (score >= 50) return { title: 'KHÁ TỐT!', sub: 'Ôn lại vài ký hiệu sai để đạt điểm cao hơn.', icon: 'thumb-up' };
+  return { title: 'CẦN ÔN THÊM', sub: 'Xem lại video mẫu rồi thử lại nhé.', icon: 'menu-book' };
 }
 
-// Sinh câu hỏi trắc nghiệm từ danh sách ký hiệu thật: xem ký hiệu -> chọn nghĩa đúng
-function buildQuestions(signs) {
-  const usable = signs.filter((s) => s.word);
-  return shuffle(usable)
-    .slice(0, QUESTION_COUNT)
-    .map((sign) => {
-      const distractors = shuffle(usable.filter((s) => s.signId !== sign.signId && s.word !== sign.word))
-        .slice(0, OPTION_IDS.length - 1);
-      const options = shuffle([sign, ...distractors]).map((s, idx) => ({
-        id: OPTION_IDS[idx],
-        text: s.word,
-        isCorrect: s.signId === sign.signId,
-      }));
-      return {
-        id: `q_${sign.signId}`,
-        question: 'Ký hiệu trong hình trên có ý nghĩa gì trong VSL?',
-        videoThumb: sign.videoThumb,
-        hint: sign.description,
-        options,
-        explanation: `Đáp án đúng: "${sign.word}".${sign.description ? ` ${sign.description}` : ''}`,
-        points: POINTS_PER_QUESTION,
-      };
-    });
-}
-
-export default function QuizScreen({ navigation }) {
-  const [questions, setQuestions] = useState([]);
-  const [allSigns, setAllSigns] = useState([]);
+export default function QuizScreen({ navigation, route }) {
+  const topicId = route?.params?.topicId ?? null;
+  const topicName = route?.params?.topicName;
+  const [quiz, setQuiz] = useState(null);
+  const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState(null);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [score, setScore] = useState(0);
-  const [isCompleted, setIsCompleted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const quizRef = useRef(null);
+  quizRef.current = quiz;
 
-  useEffect(() => {
-    apiGetAllSigns()
-      .then((data) => {
-        const signs = Array.isArray(data) ? data.map(mapSign) : [];
-        setAllSigns(signs);
-        setQuestions(buildQuestions(signs));
-      })
-      .catch((err) => console.warn('Lỗi tải dữ liệu Quiz:', err.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const start = useCallback(async () => {
+    if (!getAuthToken()) {
+      setError('Hãy đăng nhập để làm quiz và lưu kết quả.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const created = await apiCreateQuiz({ topicId });
+      setQuiz(created);
+      setIndex(0);
+    } catch (e) {
+      setError(e.message || 'Không tạo được bài quiz.');
+    } finally {
+      setLoading(false);
+    }
+  }, [topicId]);
 
-  const currentQ = questions[currentIndex];
+  // First focus creates a quiz; coming back from the camera reloads the server state.
+  useFocusEffect(
+    useCallback(() => {
+      const current = quizRef.current;
+      if (!current || (current.topicId ?? null) !== topicId) {
+        start();
+      } else if (!current.completedAt) {
+        apiGetQuiz(current.id).then(setQuiz).catch(() => {});
+      }
+    }, [start, topicId])
+  );
 
-  const handleSelect = (option) => {
-    if (isSubmitted) return;
-    setSelectedOption(option);
-    setIsSubmitted(true);
+  const updateAnswer = (i, answer) => {
+    setQuiz((prev) => ({
+      ...prev,
+      questions: prev.questions.map((q) => (q.index === i ? { ...q, answer } : q)),
+    }));
+  };
 
-    if (option.isCorrect) {
-      setScore((prev) => prev + currentQ.points);
+  const submit = async (body) => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const answer = await apiAnswerQuiz(quiz.id, index, body);
+      if (answer.answered) {
+        // reload so revealed word/media of the answered question are shown
+        setQuiz(await apiGetQuiz(quiz.id));
+      } else {
+        updateAnswer(index, null);
+        setError(answer.explanation);
+      }
+    } catch (e) {
+      setError(e.message || 'Không gửi được câu trả lời.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleNext = () => {
-    if (currentIndex + 1 < questions.length) {
-      setCurrentIndex((prev) => prev + 1);
-      setSelectedOption(null);
-      setIsSubmitted(false);
-    } else {
-      setIsCompleted(true);
+  const next = async () => {
+    if (index + 1 < quiz.questions.length) {
+      setIndex(index + 1);
+      setError('');
+      return;
+    }
+    setBusy(true);
+    try {
+      setQuiz(await apiCompleteQuiz(quiz.id));
+    } catch (e) {
+      setError(e.message || 'Không nộp được bài.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleRestart = () => {
-    setQuestions(buildQuestions(allSigns));
-    setCurrentIndex(0);
-    setSelectedOption(null);
-    setIsSubmitted(false);
-    setScore(0);
-    setIsCompleted(false);
+  const openCamera = (q) => {
+    navigation.navigate('AICamera', {
+      sign: { signId: q.targetSignId, word: q.word },
+      quiz: { id: quiz.id, index: q.index },
+    });
   };
 
-  if (loading || !currentQ) {
+  const title = topicName ? `Quiz: ${topicName}` : 'Quiz';
+
+  if (loading || !quiz) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <Header title="Quiz" showBack={navigation.canGoBack()} onBack={() => navigation.goBack()} />
+        <Header title={title} showBack={navigation.canGoBack()} onBack={() => navigation.goBack()} />
         <View style={styles.emptyState}>
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} />
           ) : (
-            <Text style={styles.emptyText}>
-              Chưa có đủ dữ liệu ký hiệu để tạo bài Quiz.
-            </Text>
+            <>
+              <Text style={styles.emptyText}>{error || 'Chưa có đủ dữ liệu ký hiệu để tạo bài Quiz.'}</Text>
+              <TouchableOpacity style={[styles.primaryActionButton, { marginTop: SPACING.lg }]}
+                onPress={getAuthToken() ? start : () => navigation.navigate('Login')}>
+                <Text style={styles.primaryActionText}>{getAuthToken() ? 'Thử lại' : 'Đăng nhập'}</Text>
+              </TouchableOpacity>
+            </>
           )}
         </View>
       </SafeAreaView>
     );
   }
 
-  if (isCompleted) {
+  if (quiz.completedAt && quiz.summary) {
+    const s = quiz.summary;
+    const score = Number(s.score);
+    const v = verdict(score);
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <Header title="Kết Quả Bài Quiz" showBack={true} onBack={() => navigation.goBack()} />
-        <View style={styles.completedContainer}>
+        <Header title="Kết Quả Bài Quiz" showBack={navigation.canGoBack()} onBack={() => navigation.goBack()} />
+        <ScrollView contentContainerStyle={styles.completedContainer}>
           <View style={styles.trophyCircle}>
-            <MaterialIcons name="emoji-events" size={64} color={COLORS.secondaryContainer} />
+            <MaterialIcons name={v.icon} size={64} color={COLORS.secondaryContainer} />
           </View>
-          <Text style={styles.completeTitle}>XUẤT SẮC HOÀN THÀNH!</Text>
-          <Text style={styles.completeSub}>
-            Bạn đã vượt qua bài kiểm tra ôn luyện kiến thức VSL.
-          </Text>
+          <Text style={styles.completeTitle}>{v.title}</Text>
+          <Text style={styles.completeSub}>{v.sub}</Text>
 
           <View style={styles.resultCard}>
             <View style={styles.resultCol}>
-              <Text style={styles.resultBig}>{score} / {questions.length * POINTS_PER_QUESTION}</Text>
-              <Text style={styles.resultLabel}>Tổng điểm đạt</Text>
+              <Text style={styles.resultBig}>{Math.round(score)}%</Text>
+              <Text style={styles.resultLabel}>Điểm</Text>
             </View>
             <View style={styles.resultDivider} />
             <View style={styles.resultCol}>
               <Text style={[styles.resultBig, { color: COLORS.secondaryContainer }]}>
-                {score / POINTS_PER_QUESTION} / {questions.length}
+                {s.correctAnswers} / {s.gradedQuestions}
               </Text>
               <Text style={styles.resultLabel}>Số câu đúng</Text>
             </View>
           </View>
+          {s.ungradedQuestions > 0 && (
+            <Text style={styles.hintText}>
+              {s.ungradedQuestions} câu camera không tính điểm vì hệ thống nhận diện chưa chấm được.
+            </Text>
+          )}
 
-          <TouchableOpacity style={styles.primaryActionButton} onPress={() => navigation.navigate('Home')}>
-            <Text style={styles.primaryActionText}>Về trang chủ</Text>
-          </TouchableOpacity>
+          <View style={styles.reviewList}>
+            {quiz.questions.map((q) => (
+              <View key={q.index} style={styles.reviewRow}>
+                <MaterialIcons
+                  name={q.answer?.graded === false ? 'remove-circle-outline' : q.answer?.correct ? 'check-circle' : 'cancel'}
+                  size={18}
+                  color={q.answer?.graded === false ? COLORS.outline : q.answer?.correct ? COLORS.tertiaryContainer : COLORS.error}
+                />
+                <Text style={styles.reviewText}>
+                  Câu {q.index + 1}: {q.word || '—'} · {TYPE_LABELS[q.type]}
+                </Text>
+              </View>
+            ))}
+          </View>
 
-          <TouchableOpacity style={styles.secondaryActionButton} onPress={handleRestart}>
-            <Text style={styles.secondaryActionText}>Làm lại bài kiểm tra</Text>
+          <TouchableOpacity style={styles.primaryActionButton} onPress={start}>
+            <Text style={styles.primaryActionText}>Làm bài mới</Text>
           </TouchableOpacity>
-        </View>
+          <TouchableOpacity style={styles.secondaryActionButton} onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}>
+            <Text style={styles.secondaryActionText}>Về trang chủ</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </SafeAreaView>
     );
   }
 
+  const q = quiz.questions[index];
+  const answer = q.answer;
+  const isSubmitted = !!answer;
+  const pictureOptions = q.type === 'SIGN_FROM_WORD';
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <Header
-        title={`Quiz: Câu ${currentIndex + 1}/${questions.length}`}
+        title={`${title} · Câu ${index + 1}/${quiz.questions.length}`}
         showBack={navigation.canGoBack()}
         onBack={() => navigation.goBack()}
       />
 
-      {/* Progress Bar */}
       <View style={styles.topProgressTrack}>
-        <View
-          style={[
-            styles.topProgressFill,
-            { width: `${((currentIndex + 1) / questions.length) * 100}%` },
-          ]}
-        />
+        <View style={[styles.topProgressFill, { width: `${((index + 1) / quiz.questions.length) * 100}%` }]} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Question Video / Demonstration Player */}
-        <View style={styles.videoPlayerBox}>
-          {currentQ.videoThumb ? (
-            <Image source={{ uri: currentQ.videoThumb }} style={styles.videoImg} />
-          ) : (
-            <View style={[styles.videoImg, styles.videoPlaceholder]}>
-              <MaterialIcons name="sign-language" size={56} color={COLORS.outline} />
-            </View>
-          )}
-        </View>
+        <Text style={styles.typeBadge}>{TYPE_LABELS[q.type]}</Text>
 
-        {/* Question Title */}
+        {(q.videoUrl || q.videoThumb) && (
+          <View style={styles.videoPlayerBox}>
+            {q.videoUrl ? (
+              <VideoPlayer key={`v${q.index}`} uri={q.videoUrl} poster={q.videoThumb} height={200} />
+            ) : (
+              <Image source={{ uri: q.videoThumb }} style={styles.videoImg} />
+            )}
+          </View>
+        )}
+
         <View style={styles.questionCard}>
-          <Text style={styles.questionText}>{currentQ.question}</Text>
-          {!!currentQ.hint && isSubmitted === false && (
-            <Text style={styles.hintText}>💡 {currentQ.hint}</Text>
-          )}
+          <Text style={styles.questionText}>{q.prompt}</Text>
+          {!!q.description && <Text style={styles.descriptionText}>“{q.description}”</Text>}
         </View>
 
-        {/* 4 Interactive Choices */}
-        <View style={styles.choicesCol}>
-          {currentQ.options.map((option) => {
-            const isSelected = selectedOption?.id === option.id;
-            const isCorrectOption = option.isCorrect;
-
-            let cardStyle = styles.choiceCardDefault;
-            let badgeStyle = styles.choiceBadgeDefault;
-            let textStyle = styles.choiceTextDefault;
-
-            if (isSubmitted) {
-              if (isCorrectOption) {
-                cardStyle = styles.choiceCardCorrect;
-                badgeStyle = styles.choiceBadgeCorrect;
-                textStyle = styles.choiceTextCorrect;
-              } else if (isSelected && !isCorrectOption) {
-                cardStyle = styles.choiceCardWrong;
-                badgeStyle = styles.choiceBadgeWrong;
-                textStyle = styles.choiceTextWrong;
-              }
-            }
-
-            return (
-              <TouchableOpacity
-                key={option.id}
-                style={[styles.choiceCard, cardStyle]}
-                onPress={() => handleSelect(option)}
-                activeOpacity={isSubmitted ? 1 : 0.85}
-              >
-                <View style={styles.choiceLeftRow}>
-                  <View style={[styles.choiceBadge, badgeStyle]}>
-                    <Text style={styles.choiceBadgeText}>{option.id}</Text>
-                  </View>
-                  <Text style={[styles.choiceText, textStyle]}>{option.text}</Text>
-                </View>
-
-                {isSubmitted && isCorrectOption && (
-                  <View style={styles.correctBanner}>
-                    <MaterialIcons name="check-circle" size={16} color={COLORS.onTertiary} />
-                    <Text style={styles.correctBannerText}>ĐÚNG! 🎉</Text>
-                  </View>
-                )}
-
-                {isSubmitted && isSelected && !isCorrectOption && (
-                  <View style={styles.wrongBanner}>
-                    <MaterialIcons name="cancel" size={16} color={COLORS.error} />
-                  </View>
-                )}
-
-                {!isSubmitted && (
-                  <MaterialIcons
-                    name="radio-button-unchecked"
-                    size={20}
-                    color={COLORS.outlineVariant}
-                  />
-                )}
+        {q.type === 'PERFORM' ? (
+          !isSubmitted && (
+            <View style={styles.choicesCol}>
+              <TouchableOpacity style={styles.continueButton} onPress={() => openCamera(q)} disabled={busy}>
+                <MaterialIcons name="videocam" size={20} color={COLORS.onPrimary} />
+                <Text style={styles.continueButtonText}>Mở camera và thực hiện</Text>
               </TouchableOpacity>
-            );
-          })}
-        </View>
+              <TouchableOpacity style={styles.secondaryActionButton} onPress={() => submit({ skip: true })} disabled={busy}>
+                <Text style={styles.secondaryActionText}>Bỏ qua câu này</Text>
+              </TouchableOpacity>
+            </View>
+          )
+        ) : (
+          <View style={pictureOptions ? styles.pictureGrid : styles.choicesCol}>
+            {q.options.map((option) => {
+              const isSelected = answer?.selectedOptionId === option.id;
+              const isCorrectOption = answer?.correctOptionId === option.id;
+              let cardStyle = styles.choiceCardDefault;
+              let badgeStyle = styles.choiceBadgeDefault;
+              let textStyle = styles.choiceTextDefault;
+              if (isSubmitted && isCorrectOption) {
+                cardStyle = styles.choiceCardCorrect; badgeStyle = styles.choiceBadgeCorrect; textStyle = styles.choiceTextCorrect;
+              } else if (isSubmitted && isSelected) {
+                cardStyle = styles.choiceCardWrong; badgeStyle = styles.choiceBadgeWrong; textStyle = styles.choiceTextWrong;
+              }
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  style={[pictureOptions ? styles.pictureCard : styles.choiceCard, cardStyle]}
+                  onPress={() => !isSubmitted && submit({ optionId: option.id })}
+                  activeOpacity={isSubmitted ? 1 : 0.85}
+                  disabled={busy}
+                >
+                  {pictureOptions ? (
+                    <>
+                      <Image source={{ uri: option.videoThumb }} style={styles.pictureImg} />
+                      <View style={styles.choiceLeftRow}>
+                        <View style={[styles.choiceBadge, badgeStyle]}>
+                          <Text style={styles.choiceBadgeText}>{option.id}</Text>
+                        </View>
+                        {!!option.text && <Text style={[styles.choiceText, textStyle]}>{option.text}</Text>}
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <View style={styles.choiceLeftRow}>
+                        <View style={[styles.choiceBadge, badgeStyle]}>
+                          <Text style={styles.choiceBadgeText}>{option.id}</Text>
+                        </View>
+                        <Text style={[styles.choiceText, textStyle]}>{option.text}</Text>
+                      </View>
+                      {isSubmitted && isCorrectOption && (
+                        <MaterialIcons name="check-circle" size={20} color={COLORS.tertiaryContainer} />
+                      )}
+                      {isSubmitted && isSelected && !isCorrectOption && (
+                        <MaterialIcons name="cancel" size={20} color={COLORS.error} />
+                      )}
+                      {!isSubmitted && (
+                        <MaterialIcons name="radio-button-unchecked" size={20} color={COLORS.outlineVariant} />
+                      )}
+                    </>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
-        {/* Explanation Card upon submission */}
+        {busy && <ActivityIndicator style={{ marginTop: SPACING.md }} color={COLORS.primary} />}
+        {!!error && <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>}
+
         {isSubmitted && (
           <View style={styles.feedbackBanner}>
-            <View style={styles.feedbackBannerHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <MaterialIcons
-                  name={selectedOption?.isCorrect ? 'thumb-up' : 'info'}
-                  size={20}
-                  color={selectedOption?.isCorrect ? COLORS.tertiaryContainer : COLORS.secondary}
-                />
-                <Text style={styles.feedbackHeading}>
-                  {selectedOption?.isCorrect ? `Tuyệt vời! +${currentQ.points} điểm` : 'Giải thích đáp án'}
-                </Text>
-              </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <MaterialIcons
+                name={!answer.graded ? 'info' : answer.correct ? 'thumb-up' : 'lightbulb'}
+                size={20}
+                color={answer.correct ? COLORS.tertiaryContainer : COLORS.secondary}
+              />
+              <Text style={styles.feedbackHeading}>
+                {!answer.graded ? 'Không tính điểm' : answer.correct ? 'Chính xác! 🎉' : 'Chưa đúng'}
+              </Text>
             </View>
-            <Text style={styles.feedbackExplanation}>{currentQ.explanation}</Text>
+            <Text style={styles.feedbackExplanation}>{answer.explanation}</Text>
+            {answer.feedback?.map((f, i) => (
+              <Text key={i} style={styles.feedbackExplanation}>• {f}</Text>
+            ))}
           </View>
         )}
       </ScrollView>
 
-      {/* Bottom Sticky Action Bar */}
       {isSubmitted && (
         <View style={styles.bottomBar}>
-          <TouchableOpacity style={styles.continueButton} onPress={handleNext} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.continueButton} onPress={next} activeOpacity={0.85} disabled={busy}>
             <Text style={styles.continueButtonText}>
-              {currentIndex + 1 < questions.length ? 'Tiếp tục câu sau' : 'Xem kết quả bài Quiz'}
+              {index + 1 < quiz.questions.length ? 'Tiếp tục câu sau' : 'Nộp bài và xem kết quả'}
             </Text>
             <MaterialIcons name="arrow-forward" size={20} color={COLORS.onPrimary} />
           </TouchableOpacity>
@@ -297,6 +351,64 @@ export default function QuizScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  typeBadge: {
+    alignSelf: 'flex-start',
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+    backgroundColor: COLORS.surfaceContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    marginBottom: SPACING.sm,
+    overflow: 'hidden',
+  },
+  descriptionText: {
+    fontSize: 14,
+    color: COLORS.onSurfaceVariant,
+    fontStyle: 'italic',
+    marginTop: 8,
+    lineHeight: 20,
+  },
+  pictureGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: SPACING.sm,
+  },
+  pictureCard: {
+    width: '48%',
+    padding: 8,
+    borderRadius: RADIUS.xl,
+    gap: 8,
+    ...SHADOWS.sm,
+  },
+  pictureImg: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surfaceContainerHigh,
+  },
+  errorText: {
+    color: COLORS.error,
+    marginTop: SPACING.md,
+    fontSize: 13,
+  },
+  reviewList: {
+    width: '100%',
+    gap: 6,
+    marginBottom: SPACING.lg,
+  },
+  reviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  reviewText: {
+    fontSize: 13,
+    color: COLORS.onSurface,
+    flexShrink: 1,
+  },
   emptyState: {
     flex: 1,
     alignItems: 'center',
@@ -550,7 +662,7 @@ const styles = StyleSheet.create({
     color: COLORS.onPrimary,
   },
   completedContainer: {
-    flex: 1,
+    flexGrow: 1,
     padding: SPACING.xl,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,0 +1,23 @@
+{
+  "version": "replace-after-validation",
+  "rubricVersion": "unscored-v1",
+  "minMargin": 0.2,
+  "minConfidence": 0.7,
+  "hidden": [64, 32],
+  "classes": [
+    {
+      "signId": 1,
+      "nameVi": "REPLACE_WITH_VERIFIED_VSL_CHARACTER",
+      "handedness": "Right",
+      "maxDistance": 0.1,
+      "rules": []
+    },
+    {
+      "signId": 2,
+      "nameVi": "REPLACE_WITH_VERIFIED_VSL_CHARACTER",
+      "handedness": "Right",
+      "maxDistance": 0.1,
+      "rules": []
+    }
+  ]
+}

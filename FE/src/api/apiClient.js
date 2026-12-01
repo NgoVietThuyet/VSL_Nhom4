@@ -1,12 +1,15 @@
 import { Platform, NativeModules } from 'react-native';
 import Constants from 'expo-constants';
 
+const CONFIGURED_API_URL = process.env.EXPO_PUBLIC_API_URL;
+
 const CURRENT_LAN_IP = '192.168.110.53';
 const PREVIOUS_LAN_IP = '192.168.0.106';
 
 // Tự động phân giải các địa chỉ IP của Backend theo môi trường
 function getCandidateBaseUrls() {
   const list = [];
+  if (CONFIGURED_API_URL) return [CONFIGURED_API_URL.replace(/\/$/, '')];
 
   // 1. Web browser: lấy hostname hiện tại của trình duyệt nếu có
   if (Platform.OS === 'web') {
@@ -79,7 +82,7 @@ async function request(endpoint, options = {}) {
   for (const base of candidates) {
     const url = `${base}${endpoint}`;
     const headers = {
-      'Content-Type': 'application/json',
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...(options.headers || {}),
     };
@@ -90,15 +93,14 @@ async function request(endpoint, options = {}) {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 4500);
 
-      const response = await fetch(url, {
-        ...options,
-        headers,
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
+      let response;
+      try {
+        response = await fetch(url, { ...options, headers, signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       let data;
       const contentType = response.headers.get('content-type');
@@ -151,6 +153,7 @@ async function request(endpoint, options = {}) {
 export async function apiLogin(email, password) {
   const res = await request('/auth/login', {
     method: 'POST',
+    timeoutMs: 15000, // a sleeping cloud DB can take several seconds to wake up
     body: JSON.stringify({ email, password }),
   });
 
@@ -166,6 +169,7 @@ export async function apiLogin(email, password) {
 export async function apiRegister(fullName, email, password, phone = '') {
   const res = await request('/auth/register', {
     method: 'POST',
+    timeoutMs: 15000, // a sleeping cloud DB can take several seconds to wake up
     body: JSON.stringify({ fullName, email, password, phone }),
   });
 
@@ -275,18 +279,8 @@ export async function apiGetSignDetail(signId) {
 }
 
 // 11. API Gửi kết quả luyện tập AI Camera
-export async function apiSubmitPractice(signId, data) {
-  const res = await request(`/signs/${signId}/practice`, {
-    method: 'POST',
-    body: JSON.stringify({
-      signId,
-      inputMode: data.inputMode || 'camera',
-      predictedLabel: data.predictedLabel,
-      confidence: data.confidence || 0.95,
-      isCorrect: data.isCorrect ?? true,
-    }),
-  });
-  return res?.data;
+export async function apiSubmitPractice() {
+  throw new Error('Hãy sử dụng phiên luyện và gửi ảnh để hệ thống đánh giá.');
 }
 
 // 12. API Cập nhật tiến độ học ký hiệu
@@ -300,4 +294,55 @@ export async function apiUpdateSignProgress(signId, status, masteryScore = 100) 
     }),
   });
   return res?.data;
+}
+
+// The server evaluates the image; no client-supplied score or correctness.
+export async function apiGetRecognitionCapabilities() {
+  return (await request('/recognition/capabilities')).data;
+}
+
+export async function apiCreatePracticeSession(targetSignId) {
+  return (await request('/practice-sessions', {
+    method: 'POST', body: JSON.stringify({ targetSignId }),
+  })).data;
+}
+
+export async function apiRecognizePhoto(photo, sessionId, clientAttemptId) {
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(photo.uri)).blob();
+    form.append('image', blob, 'capture.jpg');
+  } else {
+    form.append('image', { uri: photo.uri, name: 'capture.jpg', type: 'image/jpeg' });
+  }
+  const endpoint = sessionId
+    ? `/practice-sessions/${sessionId}/evaluate?clientAttemptId=${clientAttemptId}`
+    : '/recognition/predict';
+  return (await request(endpoint, { method: 'POST', body: form, timeoutMs: 22000 })).data;
+}
+
+// Quiz: the server builds questions, keeps the answer key and grades every answer.
+export async function apiCreateQuiz({ topicId = null, questionCount = 8, includeCamera = true } = {}) {
+  return (await request('/quizzes', {
+    method: 'POST', body: JSON.stringify({ topicId, questionCount, includeCamera }), timeoutMs: 8000,
+  })).data;
+}
+
+export async function apiGetQuiz(quizId) {
+  return (await request(`/quizzes/${quizId}`)).data;
+}
+
+// body: { optionId } | { practiceSessionId } | { skip: true }
+export async function apiAnswerQuiz(quizId, index, body) {
+  return (await request(`/quizzes/${quizId}/questions/${index}/answer`, {
+    method: 'POST', body: JSON.stringify(body),
+  })).data;
+}
+
+export async function apiCompleteQuiz(quizId) {
+  return (await request(`/quizzes/${quizId}/complete`, { method: 'POST' })).data;
+}
+
+export async function apiGetQuizHistory() {
+  return (await request('/quizzes/history')).data;
 }

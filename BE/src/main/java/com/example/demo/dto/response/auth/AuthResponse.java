@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AuthResponse {
 
-    /** userId dạng chuỗi, gửi lại qua header "Authorization: Bearer {accessToken}" */
+    /** Token có chữ ký và thời hạn, gửi lại qua header "Authorization: Bearer {accessToken}" */
     private String accessToken;
     @Builder.Default
     private String tokenType = "Bearer";

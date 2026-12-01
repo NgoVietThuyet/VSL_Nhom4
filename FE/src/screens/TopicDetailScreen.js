@@ -162,6 +162,15 @@ export default function TopicDetailScreen({ route, navigation }) {
                 <MaterialIcons name="videocam" size={20} color={COLORS.primary} />
                 <Text style={styles.aiPracticeText}>Luyện AI</Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.aiPracticeBtn}
+                onPress={() => navigation.navigate('Quiz', { topicId, topicName: topic.title })}
+                activeOpacity={0.85}
+              >
+                <MaterialIcons name="quiz" size={20} color={COLORS.primary} />
+                <Text style={styles.aiPracticeText}>Quiz</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>

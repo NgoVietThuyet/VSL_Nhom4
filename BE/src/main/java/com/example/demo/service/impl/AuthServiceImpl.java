@@ -22,6 +22,7 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final com.example.demo.shared.auth.AccessTokenService accessTokenService;
 
     @Override
     @Transactional(readOnly = true)
@@ -49,7 +50,7 @@ public class AuthServiceImpl implements AuthService {
         log.info("Người dùng đăng nhập thành công: {}", user.getEmail());
 
         return AuthResponse.builder()
-                .accessToken(String.valueOf(user.getUserId()))
+                .accessToken(accessTokenService.issue(user.getUserId()))
                 .tokenType("Bearer")
                 .user(userMapper.toUserResponse(user))
                 .build();
@@ -78,7 +79,7 @@ public class AuthServiceImpl implements AuthService {
         log.info("Tạo tài khoản mới thành công: {}", savedUser.getEmail());
 
         return AuthResponse.builder()
-                .accessToken(String.valueOf(savedUser.getUserId()))
+                .accessToken(accessTokenService.issue(savedUser.getUserId()))
                 .tokenType("Bearer")
                 .user(userMapper.toUserResponse(savedUser))
                 .build();
@@ -91,8 +92,7 @@ public class AuthServiceImpl implements AuthService {
                 ? userRepository.findByEmail(email).orElse(null)
                 : null;
         if (user == null) {
-            user = userRepository.findAll().stream().findFirst()
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy thông tin tài khoản"));
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
         return userMapper.toUserResponse(user);
     }
@@ -104,8 +104,7 @@ public class AuthServiceImpl implements AuthService {
                 ? userRepository.findByEmail(email).orElse(null)
                 : null;
         if (user == null) {
-            user = userRepository.findAll().stream().findFirst()
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy thông tin tài khoản"));
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
         userMapper.updateEntity(user, request);
         User savedUser = userRepository.save(user);

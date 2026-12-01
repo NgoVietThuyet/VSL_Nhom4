@@ -49,9 +49,8 @@ public class SignController {
             @Valid @RequestBody PracticeSubmitRequest request,
             Authentication authentication
     ) {
-        String userEmail = authentication != null ? authentication.getName() : null;
-        PracticeAttemptResponse response = signService.submitPractice(signId, request, userEmail);
-        return ResponseEntity.ok(CommonResponse.success(response, "Ghi nhận kết quả luyện tập thành công"));
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.GONE, "Sử dụng /practice-sessions để đánh giá ảnh thực tế");
     }
 
     @PostMapping("/{signId}/progress")

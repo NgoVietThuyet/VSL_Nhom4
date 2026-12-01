@@ -19,13 +19,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Xác thực đơn giản (không JWT): token chính là userId, gửi qua header "Authorization: Bearer {userId}".
+ * Xác thực Bearer token có chữ ký và thời hạn.
  */
 @Component
 @RequiredArgsConstructor
 public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
     private final UserRepository userRepository;
+    private final AccessTokenService accessTokenService;
 
     @Override
     protected void doFilterInternal(
@@ -39,7 +40,8 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                Long userId = Long.parseLong(authHeader.substring(7).trim());
+                Long userId = accessTokenService.verify(authHeader.substring(7).trim());
+                if (userId == null) { filterChain.doFilter(request, response); return; }
                 userRepository.findById(userId)
                         .filter(user -> !Boolean.FALSE.equals(user.getStatus()))
                         .ifPresent(user -> {
