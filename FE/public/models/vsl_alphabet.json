@@ -1,0 +1,48 @@
+{
+  "source": "https://github.com/kimcuongdev/vsl-alphabet-regcognition (resnet18_full_finetune.pth, no license: demo only)",
+  "labels": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G",
+    "H",
+    "I",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "Râu",
+    "S",
+    "T",
+    "U",
+    "V",
+    "X",
+    "Y",
+    "mũ",
+    "Đ"
+  ],
+  "input": {
+    "size": 224,
+    "margin": 20,
+    "lineWidth": 2,
+    "radius": 5,
+    "lineGray": 255,
+    "pointGray": 76,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  }
+}
