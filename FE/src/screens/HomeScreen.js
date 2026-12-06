@@ -328,9 +328,9 @@ export default function HomeScreen({ navigation }) {
           </>
         )}
 
-        {/* Ký hiệu tiêu biểu */}
+        {/* Gợi ý học tiếp: ký hiệu chưa thuộc, ưu tiên chủ đề đang học (BE) */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Ký hiệu tiêu biểu hôm nay</Text>
+          <Text style={styles.sectionTitle}>Gợi ý học tiếp</Text>
           <Touchable
             style={styles.sectionLinkBtn}
             onPress={() =>
@@ -344,7 +344,9 @@ export default function HomeScreen({ navigation }) {
         </View>
 
         {displaySigns.length === 0 ? (
-          <Text style={styles.emptyInlineText}>Chưa có ký hiệu nào.</Text>
+          <Text style={styles.emptyInlineText}>
+            {totalSigns > 0 ? 'Bạn đã thuộc hết các ký hiệu hiện có 🎉' : 'Chưa có ký hiệu nào.'}
+          </Text>
         ) : (
           <ScrollView
             horizontal
