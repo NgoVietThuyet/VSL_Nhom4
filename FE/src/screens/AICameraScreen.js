@@ -16,9 +16,11 @@ const MESSAGES = {
   landmarker_unavailable: 'Dịch vụ chưa được cài mô hình phát hiện bàn tay.',
 };
 
-// Realtime in-browser recognition is web only (see components/LiveRecognizer.web.js).
-const MODES = Platform.OS === 'web' ? ['live', 'explore', 'practice'] : ['explore', 'practice'];
-const MODE_TEXT = { live: 'Trực tiếp', explore: 'Nhận diện tự do', practice: 'Luyện theo mẫu' };
+// On web both modes run realtime in the browser (components/LiveRecognizer.web.js).
+// Quiz camera questions keep the photo flow: the server grades the uploaded attempt.
+const LIVE = Platform.OS === 'web';
+const MODES = ['explore', 'practice'];
+const MODE_TEXT = { explore: 'Nhận diện tự do', practice: 'Luyện theo mẫu' };
 
 // UUID usable in Expo Go without a native crypto dependency; only an idempotency key.
 function attemptId() {
@@ -34,7 +36,7 @@ export default function AICameraScreen({ route, navigation }) {
   const quiz = route.params?.quiz;
   const quizPending = useRef(null);
   const [quizAnswer, setQuizAnswer] = useState(null);
-  const initialMode = () => (route.params?.quiz ? 'practice' : Platform.OS === 'web' ? 'live' : signId ? 'practice' : 'explore');
+  const initialMode = () => (route.params?.quiz || signId ? 'practice' : 'explore');
   const [mode, setMode] = useState(initialMode);
   const [permission, requestPermission] = useCameraPermissions();
   const focused = useIsFocused();
@@ -129,7 +131,7 @@ export default function AICameraScreen({ route, navigation }) {
           <Text style={styles.text}>{MODE_TEXT[value]}</Text>
         </TouchableOpacity>)}
       </View>}
-      {mode==='live' ? <LiveRecognizer target={sign?.word} active={focused} /> : <>
+      {LIVE && !quiz ? <LiveRecognizer target={sign?.word} pickTarget={mode==='practice'} active={focused} /> : <>
       {mode==='practice' && <View style={styles.target}>
         <Text style={styles.text}>Mục tiêu: {sign?.word || 'Chưa chọn ký tự'}</Text>
         {!signId && <TouchableOpacity onPress={() => navigation.navigate('MainTabs', { screen:'Topics' })}><Text style={styles.link}>Chọn trong Chủ đề</Text></TouchableOpacity>}
@@ -190,8 +192,8 @@ const styles = StyleSheet.create({
   root:{flex:1,backgroundColor:'#101d1b'}, header:{padding:16,flexDirection:'row',gap:20,alignItems:'center'},
   title:{color:'#fff',fontSize:20,fontWeight:'700'},text:{color:'#fff',fontSize:15},link:{color:'#9cf2e8',fontSize:14},
   tabs:{flexDirection:'row',paddingHorizontal:12,gap:8},tab:{padding:12,borderRadius:12,backgroundColor:'#283b38'},selected:{backgroundColor:'#00695c'},
-  target:{padding:12,gap:6},note:{color:'#c2d5d1',marginTop:6,fontSize:13},camera:{flex:1,minHeight:180,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  target:{padding:12,gap:6},note:{color:'#c2d5d1',marginTop:6,fontSize:13},camera:{flex:1,minHeight:320,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
   permission:{padding:20,gap:16},countdown:{position:'absolute',fontSize:70,color:'#fff',fontWeight:'700'},
-  feedback:{maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  feedback:{flexGrow:0,flexShrink:0,maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
   button:{backgroundColor:'#00695c',padding:14,borderRadius:12},
 });

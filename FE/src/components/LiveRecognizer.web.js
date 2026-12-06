@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 
 // In-browser realtime recognition: MediaPipe Hand Landmarker -> hand-skeleton image -> ResNet18 (ONNX).
 // The skeleton image replicates kimcuongdev's HandSkeletonExtractor (see AI/tools/live_alphabet.py),
 // because that is what the checkpoint was trained on. Nothing leaves the browser.
 const ORT_VERSION = '1.19.2';
 const TASKS_VERSION = '0.10.14';
-const ORT_URL = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.min.js`;
+// WebGPU bundle (also contains the WASM backend). The WebGL backend is not used: on Intel GPUs it
+// computes ResNet in reduced precision and returns wrong classes.
+const ORT_URL = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.webgpu.min.js`;
 const TASKS_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VERSION}`;
 const HAND_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -65,23 +67,58 @@ function loadLibs() {
         minHandPresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
-      let session = null;
-      let backend = null;
-      for (const ep of ['webgl', 'wasm']) {
+      const modelBytes = await fetch(MODEL_URL).then((r) => {
+        if (!r.ok) throw new Error('Thiếu file mô hình vsl_alphabet.onnx (xem AI/tools/export_alphabet_onnx.py)');
+        return r.arrayBuffer();
+      });
+      // WASM is the reference (bit-for-bit with PyTorch). Use WebGPU only if it agrees with WASM.
+      const wasm = await ort.InferenceSession.create(modelBytes, { executionProviders: ['wasm'] });
+      let session = wasm;
+      let backend = 'wasm';
+      if (typeof navigator !== 'undefined' && navigator.gpu) {
         try {
-          session = await ort.InferenceSession.create(MODEL_URL, { executionProviders: [ep] });
-          backend = ep;
-          break;
+          const gpu = await ort.InferenceSession.create(modelBytes, { executionProviders: ['webgpu'] });
+          if (await sameResults(ort, wasm, gpu, meta.input)) {
+            session = gpu;
+            backend = 'webgpu';
+          }
         } catch (e) {
-          // try the next backend
+          // no usable WebGPU adapter: stay on WASM
         }
       }
-      if (!session) throw new Error('Không khởi tạo được mô hình nhận diện.');
       return { ort, landmarker, session, backend, meta };
     });
     libsPromise.catch(() => { libsPromise = null; });
   }
   return libsPromise;
+}
+
+/** Runs both sessions on a few skeleton-like inputs and checks they pick the same classes. */
+async function sameResults(ort, a, b, input) {
+  const canvas = document.createElement('canvas');
+  canvas.width = input.size;
+  canvas.height = input.size;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let k = 0; k < 4; k++) {
+    const pts = Array.from({ length: 21 }, () => ({ x: 0.3 + 0.4 * rand(), y: 0.3 + 0.4 * rand() }));
+    const sk = skeletonTensor(ctx, pts, 640, 480, input);
+    const feeds = { input: new ort.Tensor('float32', sk.data, [1, 3, input.size, input.size]) };
+    const [ra, rb] = [await a.run(feeds), await b.run(feeds)];
+    const da = ra.logits.data;
+    const db = rb.logits.data;
+    let ia = 0;
+    let ib = 0;
+    let diff = 0;
+    for (let i = 0; i < da.length; i++) {
+      if (da[i] > da[ia]) ia = i;
+      if (db[i] > db[ib]) ib = i;
+      diff = Math.max(diff, Math.abs(da[i] - db[i]));
+    }
+    if (ia !== ib || diff > 0.05) return false;
+  }
+  return true;
 }
 
 /** Draws the training-style skeleton (gray 224x224) and returns the normalized NCHW tensor data. */
@@ -133,10 +170,11 @@ function softmax(logits) {
 }
 
 /**
- * Props: target (sign word being practised, optional), onMatch(label) called once when the
- * stable prediction equals the target.
+ * Props: target (sign word being practised, optional; ignored if the model cannot recognise it),
+ * pickTarget (show buttons to choose a target among the model's labels),
+ * onMatch(label) called once when the stable prediction equals the target.
  */
-export default function LiveRecognizer({ target, onMatch, active = true }) {
+export default function LiveRecognizer({ target, pickTarget = false, onMatch, active = true }) {
   const videoRef = useRef(null);
   const overlayRef = useRef(null);
   const workRef = useRef(null);
@@ -151,9 +189,13 @@ export default function LiveRecognizer({ target, onMatch, active = true }) {
   const onMatchRef = useRef(onMatch);
   onMatchRef.current = onMatch;
 
-  const targetLabel = labelForWord(target, labels);
+  const [picked, setPicked] = useState(null);
+  const fromSign = labelForWord(target, labels);
+  useEffect(() => { setPicked(null); }, [target]);
+  const targetLabel = pickTarget ? (picked || fromSign) : null;
+  const targetText = targetLabel ? (LABEL_TEXT[targetLabel] || targetLabel) : null;
 
-  useEffect(() => { matchedRef.current = false; }, [target]);
+  useEffect(() => { matchedRef.current = false; }, [targetLabel]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -279,19 +321,30 @@ export default function LiveRecognizer({ target, onMatch, active = true }) {
       <View style={styles.stage}>
         <video ref={videoRef} playsInline muted style={{ ...mirror, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
         <canvas ref={overlayRef} style={{ ...mirror, position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} />
-        <canvas ref={workRef} style={{ display: 'none' }} />
+        <canvas ref={workRef} style={{ position: 'absolute', left: 8, bottom: 8, width: 112, height: 112, border: '1px solid #555', pointerEvents: 'none' }} />
         <View style={styles.banner} pointerEvents="none">
           <Text style={[styles.big, matched && styles.ok]}>
             {status === 'loading' ? 'Đang tải mô hình…' : shown ? (LABEL_TEXT[shown] || shown) : '—'}
           </Text>
-          {matched && <Text style={styles.okText}>Đúng ký hiệu {target} ✅</Text>}
-          {!!target && !matched && status === 'running' && (
-            <Text style={styles.small}>
-              {targetLabel ? `Mục tiêu: ${target}` : `“${target}” chưa có trong mô hình chữ cái`}
-            </Text>
+          {matched && <Text style={styles.okText}>Đúng ký hiệu {targetText}</Text>}
+          {!!targetLabel && !matched && status === 'running' && (
+            <Text style={styles.small}>Mục tiêu: {targetText}</Text>
+          )}
+          {pickTarget && !targetLabel && status === 'running' && (
+            <Text style={styles.small}>Chọn một ký hiệu bên dưới để luyện</Text>
           )}
         </View>
       </View>
+      {pickTarget && labels && (
+        <ScrollView horizontal style={styles.chips} contentContainerStyle={styles.chipsRow}>
+          {labels.map((l) => (
+            <Pressable key={l} onPress={() => setPicked(l)}
+              style={[styles.chip, targetLabel === l && styles.chipOn]}>
+              <Text style={styles.chipText}>{LABEL_TEXT[l] || l}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       <View style={styles.info}>
         {!!error && <Text style={styles.error}>{error}</Text>}
         {status === 'running' && (
@@ -317,6 +370,11 @@ const styles = StyleSheet.create({
   okText: { color: '#b9f6ca', fontSize: 16, fontWeight: '700', marginTop: 2 },
   small: { color: '#c2d5d1', fontSize: 13, marginTop: 4 },
   info: { padding: 12 },
+  chips: { flexGrow: 0, flexShrink: 0 },
+  chipsRow: { padding: 8, gap: 6 },
+  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#283b38' },
+  chipOn: { backgroundColor: '#00695c' },
+  chipText: { color: '#fff', fontSize: 15, fontWeight: '600' },
   error: { color: '#ffb4ab', marginBottom: 6 },
   note: { color: '#8fa9a4', fontSize: 12, marginTop: 6 },
 });
