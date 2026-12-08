@@ -56,7 +56,7 @@ export function mapQuizSummary(q) {
     description: q.description || '',
     emoji: q.emoji || '📝',
     timeLimitSec: q.timeLimitSec || null,
-    passScore: q.passScore ?? 80,
+    passScore: q.passScore ?? null, // BE luôn trả điểm đạt của bộ đề
     questionCount: q.questionCount || 0,
     topicId: q.topicId ?? null,
     topicName: q.topicName || '',

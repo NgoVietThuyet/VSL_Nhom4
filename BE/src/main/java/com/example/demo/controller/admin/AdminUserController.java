@@ -32,6 +32,7 @@ public class AdminUserController {
     private final QuizAttemptRepository quizAttemptRepository;
     private final PracticeAttemptRepository practiceAttemptRepository;
     private final LearningStreakService learningStreakService;
+    private final com.example.demo.service.QuizSetService quizSetService;
 
     @GetMapping
     @Operation(summary = "Lấy danh sách người dùng với bộ lọc tìm kiếm và vai trò")
@@ -94,6 +95,7 @@ public class AdminUserController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Lấy thông tin chi tiết và hồ sơ học tập của người dùng")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<CommonResponse<Map<String, Object>>> getUserDetail(@PathVariable Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy người dùng"));
@@ -107,7 +109,29 @@ public class AdminUserController {
         data.put("user", toUserSummary(user, learningStreakService.currentStreak(id)));
         data.put("masteredCount", masteredCount);
         data.put("reviewCount", reviewCount);
-        data.put("quizHistory", quizHistory.stream().limit(10).collect(Collectors.toList()));
+        int defaultPassScore = quizSetService.defaultPassScore();
+        data.put("quizHistory", quizHistory.stream().limit(10).map(a -> {
+            int passScore = a.getQuiz() != null ? a.getQuiz().getPassScore() : defaultPassScore;
+            Map<String, Object> m = new HashMap<>();
+            m.put("attemptId", a.getAttemptId());
+            m.put("quizTitle", a.getQuiz() != null ? a.getQuiz().getTitle() : null);
+            if (a.getTopic() != null) {
+                Map<String, Object> topic = new HashMap<>();
+                topic.put("topicId", a.getTopic().getTopicId());
+                topic.put("name", a.getTopic().getName());
+                topic.put("emoji", a.getTopic().getEmoji());
+                m.put("topic", topic);
+            }
+            m.put("score", a.getScore());
+            m.put("correctAnswers", a.getCorrectAnswers());
+            m.put("totalQuestions", a.getTotalQuestions());
+            m.put("startedAt", a.getStartedAt());
+            m.put("completedAt", a.getCompletedAt());
+            m.put("passScore", passScore);
+            m.put("passed", a.getScore() != null
+                    && a.getScore().compareTo(java.math.BigDecimal.valueOf(passScore)) >= 0);
+            return m;
+        }).collect(Collectors.toList()));
         data.put("practiceHistory", practiceHistory.stream().limit(10).collect(Collectors.toList()));
 
         return ResponseEntity.ok(CommonResponse.success(data, "Lấy chi tiết người dùng thành công"));

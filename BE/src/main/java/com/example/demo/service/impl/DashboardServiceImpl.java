@@ -20,9 +20,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.demo.entities.Sign;
+import com.example.demo.service.LearnerRewardService;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -34,6 +37,7 @@ public class DashboardServiceImpl implements DashboardService {
     private static final String STATUS_MASTERED = "mastered";
     private static final String STATUS_REVIEW = "review";
     private static final String CONTENT_PHRASES = "phrases";
+    private static final int RECOMMENDED_LIMIT = 6;
 
     private final UserRepository userRepository;
     private final TopicRepository topicRepository;
@@ -67,8 +71,8 @@ public class DashboardServiceImpl implements DashboardService {
                     .countByUser_UserIdAndStatusAndSign_Topic_TopicId(userId, STATUS_MASTERED, currentTopic.getTopicId());
         }
 
-        // 3. Ký hiệu tiêu biểu & ký hiệu cần ôn tập
-        List<SignResponse> recommendedSigns = signRepository.findTop6ByIsActiveOrderBySignIdAsc(true).stream()
+        // 3. Gợi ý học tiếp (ký hiệu chưa thuộc, ưu tiên chủ đề đang học) & ký hiệu cần ôn tập
+        List<SignResponse> recommendedSigns = recommendSigns(userId, currentTopic).stream()
                 .map(signMapper::toSignResponse)
                 .collect(Collectors.toList());
 
@@ -86,7 +90,7 @@ public class DashboardServiceImpl implements DashboardService {
 
         DashboardResponse.CourseOverview overview = DashboardResponse.CourseOverview.builder()
                 .courseTitle(COURSE_TITLE)
-                .levelTitle(levelTitle(user.getLevel()))
+                .levelTitle(LearnerRewardService.levelTitle(user.getLevel()))
                 .totalSigns(totalSigns)
                 .masteredSigns(masteredSigns)
                 .totalPhrases(totalPhrases)
@@ -108,6 +112,30 @@ public class DashboardServiceImpl implements DashboardService {
                 .build();
     }
 
+    /** Ký hiệu chưa thuộc: chủ đề đang học trước (theo thứ tự bài), sau đó các chủ đề khác. */
+    private List<Sign> recommendSigns(Long userId, Topic currentTopic) {
+        Set<Long> mastered = progressRepository.findByUser_UserIdAndStatus(userId, STATUS_MASTERED).stream()
+                .map(lp -> lp.getSign().getSignId())
+                .collect(Collectors.toSet());
+        Comparator<Sign> byOrder = Comparator
+                .comparing(Sign::getDisplayOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(Sign::getSignId);
+
+        List<Sign> candidates = new ArrayList<>();
+        if (currentTopic != null) {
+            signRepository.findByTopic_TopicIdAndIsActive(currentTopic.getTopicId(), true).stream()
+                    .sorted(byOrder).forEach(candidates::add);
+        }
+        candidates.addAll(signRepository.findByIsActiveOrderBySignIdAsc(true));
+
+        Map<Long, Sign> unique = new LinkedHashMap<>();
+        for (Sign s : candidates) {
+            if (!mastered.contains(s.getSignId())) unique.putIfAbsent(s.getSignId(), s);
+            if (unique.size() == RECOMMENDED_LIMIT) break;
+        }
+        return new ArrayList<>(unique.values());
+    }
+
     private User requireUser(String userEmail) {
         if (userEmail == null || userEmail.isBlank()) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
@@ -118,15 +146,6 @@ public class DashboardServiceImpl implements DashboardService {
 
     private static int percent(int part, int total) {
         return total > 0 ? (int) Math.round(part * 100.0 / total) : 0;
-    }
-
-    // Danh hiệu cấp độ theo USERS.level, dùng chung thang với cấp độ chủ đề
-    private static String levelTitle(Integer level) {
-        int lv = level != null ? level : 1;
-        if (lv <= 1) return "Nhập môn";
-        if (lv == 2) return "Cơ bản";
-        if (lv == 3) return "Trung cấp";
-        return "Nâng cao";
     }
 
     // Chuỗi ngày học tính từ hoạt động thực tế (cột streak_days chỉ là bản lưu)

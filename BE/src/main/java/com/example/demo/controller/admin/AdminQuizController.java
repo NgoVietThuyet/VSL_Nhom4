@@ -106,7 +106,8 @@ public class AdminQuizController {
             avgScore = avgScore.setScale(1, RoundingMode.HALF_UP);
         }
 
-        long passedAttempts = quizAttemptRepository.countByScoreGreaterThanEqual(BigDecimal.valueOf(80));
+        int defaultPassScore = quizService.defaultPassScore();
+        long passedAttempts = quizAttemptRepository.countPassedAttempts(BigDecimal.valueOf(defaultPassScore));
         double passRate = totalAttempts > 0 ? ((double) passedAttempts * 100.0 / totalAttempts) : 0.0;
         BigDecimal passRateBd = BigDecimal.valueOf(passRate).setScale(1, RoundingMode.HALF_UP);
 
@@ -119,6 +120,7 @@ public class AdminQuizController {
         map.put("averageScore", avgScore);
         map.put("passRate", passRateBd);
         map.put("totalQuestionPool", totalQuestionPool);
+        map.put("defaultPassScore", defaultPassScore);
 
         return ResponseEntity.ok(CommonResponse.success(map, "Lấy tổng quan Quiz thành công"));
     }
@@ -204,10 +206,14 @@ public class AdminQuizController {
                     .collect(Collectors.toList());
         }
 
+        int defaultPassScore = quizService.defaultPassScore();
         List<Map<String, Object>> res = attempts.stream().map(a -> {
             Map<String, Object> map = new HashMap<>();
+            int passScore = a.getQuiz() != null ? a.getQuiz().getPassScore() : defaultPassScore;
             map.put("attemptId", a.getAttemptId());
             map.put("score", a.getScore());
+            map.put("passScore", passScore);
+            map.put("passed", a.getScore() != null && a.getScore().compareTo(BigDecimal.valueOf(passScore)) >= 0);
             map.put("totalQuestions", a.getTotalQuestions());
             map.put("correctAnswers", a.getCorrectAnswers());
             map.put("startedAt", a.getStartedAt());

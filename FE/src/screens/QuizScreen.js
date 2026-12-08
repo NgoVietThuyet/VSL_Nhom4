@@ -17,21 +17,21 @@ import Confetti from '../components/Confetti';
 import { PopIn, Shake } from '../components/Motion';
 import Header from '../components/Header';
 import {
-  apiGetAllSigns,
   apiGetQuizzes,
   apiGetQuiz,
   apiCheckQuizAnswer,
   apiSubmitQuiz,
   apiGetQuizHistoryMine,
+  apiCreateQuiz,
+  apiAnswerQuiz,
+  apiCompleteQuiz,
 } from '../api/apiClient';
 import VideoPlayer from '../components/VideoPlayer';
 import { notify, confirmAction } from '../utils/notify';
-import { mapSign, mapQuizSummary, mapQuizQuestion } from '../api/mappers';
+import { mapQuizSummary, mapQuizQuestion } from '../api/mappers';
 import Touchable from '../components/Touchable';
 
 const QUESTION_COUNT = 5;
-const POINTS_PER_QUESTION = 25;
-const OPTION_IDS = ['A', 'B', 'C', 'D'];
 
 // Tỉ lệ đúng -> lời khen. Xếp từ cao xuống thấp, mục cuối (min = 0) là mặc định.
 const RESULT_TIERS = [
@@ -40,15 +40,6 @@ const RESULT_TIERS = [
   { min: 0, title: 'CỐ GẮNG LÊN!', sub: 'Xem lại các ký hiệu rồi thử lại nhé.', icon: 'self-improvement', celebrate: false },
 ];
 const getTier = (ratio) => RESULT_TIERS.find((t) => ratio >= t.min) || RESULT_TIERS[RESULT_TIERS.length - 1];
-
-function shuffle(list) {
-  const arr = [...list];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
 
 // Giờ địa phương dạng ISO không múi giờ, khớp LocalDateTime phía BE
 function localIso(date = new Date()) {
@@ -66,29 +57,25 @@ const formatDateTime = (value) => {
 
 const formatTime = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-// Sinh câu hỏi trắc nghiệm từ danh sách ký hiệu thật: xem ký hiệu -> chọn nghĩa đúng
-function buildQuestions(signs) {
-  const usable = signs.filter((s) => s.word);
-  return shuffle(usable)
-    .slice(0, QUESTION_COUNT)
-    .map((sign) => {
-      const distractors = shuffle(usable.filter((s) => s.signId !== sign.signId && s.word !== sign.word))
-        .slice(0, OPTION_IDS.length - 1);
-      const options = shuffle([sign, ...distractors]).map((s, idx) => ({
-        id: OPTION_IDS[idx],
-        text: s.word,
-        isCorrect: s.signId === sign.signId,
-      }));
-      return {
-        id: `q_${sign.signId}`,
-        question: 'Ký hiệu trong hình trên có ý nghĩa gì trong VSL?',
-        videoThumb: sign.videoThumb,
-        hint: sign.description,
-        options,
-        explanation: `Đáp án đúng: "${sign.word}".${sign.description ? ` ${sign.description}` : ''}`,
-        points: POINTS_PER_QUESTION,
-      };
-    });
+// Câu hỏi của Quiz ngẫu nhiên (POST /quizzes): máy chủ tạo đề, giữ đáp án và chấm từng câu.
+// Câu "Hình nào là ký hiệu của ..." có đáp án dạng ảnh (videoThumb) và chưa có chữ cho tới khi trả lời.
+function mapSessionQuestion(q) {
+  return {
+    id: `s_${q.index}`,
+    index: q.index,
+    question: q.description ? `${q.prompt}\n"${q.description}"` : q.prompt,
+    videoThumb: q.videoThumb || null,
+    videoUrl: q.videoUrl || null,
+    hint: '',
+    options: (q.options || []).map((o) => ({
+      id: o.id,
+      text: o.text || '',
+      image: o.videoThumb || null,
+      isCorrect: null,
+    })),
+    explanation: '',
+    points: null, // Quiz ngẫu nhiên chấm theo số câu đúng, không có điểm từng câu
+  };
 }
 
 export default function QuizScreen({ navigation, route }) {
@@ -109,7 +96,7 @@ export default function QuizScreen({ navigation, route }) {
 
   const [activeQuiz, setActiveQuiz] = useState(null); // null = quiz ngẫu nhiên
   const [questions, setQuestions] = useState([]);
-  const [allSigns, setAllSigns] = useState([]);
+  const [randomQuizId, setRandomQuizId] = useState(null); // phiên Quiz ngẫu nhiên trên máy chủ
   const [starting, setStarting] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
@@ -208,19 +195,20 @@ export default function QuizScreen({ navigation, route }) {
     if (starting) return;
     setStarting(true);
     try {
-      let signs = allSigns;
-      if (!signs.length) {
-        const data = await apiGetAllSigns();
-        signs = Array.isArray(data) ? data.map(mapSign) : [];
-        setAllSigns(signs);
-      }
-      const qs = buildQuestions(signs);
-      if (!qs.length) {
+      // Máy chủ tạo đề từ ký hiệu thật (lọc theo chủ đề đang xem nếu có), chấm và lưu kết quả
+      const data = await apiCreateQuiz({
+        topicId: topicFilter,
+        questionCount: QUESTION_COUNT,
+        includeCamera: false,
+      });
+      const qs = (data?.questions || []).map(mapSessionQuestion);
+      if (!data?.id || !qs.length) {
         notify('Chưa đủ dữ liệu', 'Chưa có đủ ký hiệu để tạo bài Quiz.');
         return;
       }
       resetPlayState();
       setActiveQuiz(null);
+      setRandomQuizId(data.id);
       setQuestions(qs);
       setTimeLeft(null);
       setMode('play');
@@ -240,30 +228,52 @@ export default function QuizScreen({ navigation, route }) {
     }
   };
 
-  // Kết thúc bài: bộ đề DB -> BE chấm và lưu; quiz ngẫu nhiên -> tính trên máy
+  // Kết thúc bài: cả bộ đề DB và Quiz ngẫu nhiên đều do BE chấm và lưu; bảng dưới chỉ dùng khi không gửi được
   const finish = useCallback(async () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     const entries = Object.values(answersRef.current);
     const correct = entries.filter((a) => a.isCorrect).length;
-    const earned = entries.filter((a) => a.isCorrect).reduce((s, a) => s + a.points, 0);
-    const totalPoints = questions.reduce((s, q) => s + q.points, 0);
+    const hasPoints = questions.every((q) => typeof q.points === 'number');
+    const earned = hasPoints
+      ? entries.filter((a) => a.isCorrect).reduce((s, a) => s + (a.points || 0), 0)
+      : correct;
+    const totalPoints = hasPoints ? questions.reduce((s, q) => s + q.points, 0) : questions.length;
     const local = {
       correct,
       total: questions.length,
       earned,
       totalPoints,
       score: totalPoints ? Math.round((earned * 100) / totalPoints) : 0,
-      passScore: activeQuiz?.passScore ?? 80,
+      passScore: activeQuiz?.passScore ?? null,
       saved: false,
     };
 
+    setFinishing(true);
+
     if (!activeQuiz) {
-      showResult(local);
+      try {
+        const res = await apiCompleteQuiz(randomQuizId);
+        const s = res?.summary || {};
+        const score = Math.round(Number(s.score) || 0);
+        showResult({
+          correct: s.correctAnswers ?? correct,
+          total: s.gradedQuestions ?? questions.length,
+          earned: score,
+          totalPoints: 100,
+          score,
+          passScore: null,
+          saved: true,
+        });
+      } catch (err) {
+        console.warn('Lỗi nộp Quiz ngẫu nhiên:', err.message);
+        showResult({ ...local, submitError: true });
+      } finally {
+        setFinishing(false);
+      }
       return;
     }
 
-    setFinishing(true);
     try {
       const answers = questions.map((q) => ({
         questionId: q.questionId,
@@ -287,7 +297,7 @@ export default function QuizScreen({ navigation, route }) {
     } finally {
       setFinishing(false);
     }
-  }, [activeQuiz, questions]);
+  }, [activeQuiz, questions, randomQuizId]);
 
   // Đếm ngược thời gian làm bài (chỉ bộ đề có giới hạn)
   useEffect(() => {
@@ -307,28 +317,36 @@ export default function QuizScreen({ navigation, route }) {
     if (isSubmitted || checking) return;
     setSelectedOption(option);
 
-    // Quiz ngẫu nhiên: đã biết đáp án sẵn
-    if (!activeQuiz) {
-      setIsSubmitted(true);
-      answersRef.current[currentQ.id] = { optionId: option.id, isCorrect: option.isCorrect, points: currentQ.points };
-      option.isCorrect ? feedback.success() : feedback.error();
-      return;
-    }
-
-    // Bộ đề DB: hỏi BE đáp án đúng của câu này
+    // Hỏi BE đáp án đúng của câu này: bộ đề DB kiểm tra theo optionId; Quiz ngẫu nhiên ghi câu trả lời vào phiên
     setChecking(true);
     try {
-      const r = await apiCheckQuizAnswer(activeQuiz.quizId, currentQ.questionId, option.optionId);
+      let isCorrect;
+      let correctOf;
+      let explanation;
+      let answerId;
+      if (activeQuiz) {
+        const r = await apiCheckQuizAnswer(activeQuiz.quizId, currentQ.questionId, option.optionId);
+        isCorrect = r.isCorrect === true;
+        correctOf = (o) => o.optionId === r.correctOptionId;
+        explanation = r.explanation;
+        answerId = option.optionId;
+      } else {
+        const r = await apiAnswerQuiz(randomQuizId, currentQ.index, { optionId: option.id });
+        isCorrect = r.correct === true;
+        correctOf = (o) => o.id === r.correctOptionId;
+        explanation = r.explanation;
+        answerId = option.id;
+      }
       const revealed = {
         ...currentQ,
-        explanation: r.explanation || '',
-        options: currentQ.options.map((o) => ({ ...o, isCorrect: o.optionId === r.correctOptionId })),
+        explanation: explanation || '',
+        options: currentQ.options.map((o) => ({ ...o, isCorrect: correctOf(o) })),
       };
       setQuestions((prev) => prev.map((q, i) => (i === currentIndex ? revealed : q)));
-      setSelectedOption({ ...option, isCorrect: r.isCorrect });
+      setSelectedOption({ ...option, isCorrect });
       setIsSubmitted(true);
-      answersRef.current[currentQ.id] = { optionId: option.optionId, isCorrect: r.isCorrect, points: currentQ.points };
-      r.isCorrect ? feedback.success() : feedback.error();
+      answersRef.current[currentQ.id] = { optionId: answerId, isCorrect, points: currentQ.points };
+      isCorrect ? feedback.success() : feedback.error();
     } catch (err) {
       setSelectedOption(null);
       notify('Không kiểm tra được đáp án', err.message);
@@ -412,7 +430,7 @@ export default function QuizScreen({ navigation, route }) {
             <View style={styles.quizCardBody}>
               <Text style={[styles.quizCardTitle, { color: COLORS.onPrimary }]}>Quiz ngẫu nhiên</Text>
               <Text style={[styles.quizCardMeta, { color: COLORS.onPrimaryContainer }]}>
-                {QUESTION_COUNT} câu · xem ký hiệu, chọn nghĩa
+                {QUESTION_COUNT} câu · đề mới mỗi lần, lưu vào lịch sử
               </Text>
             </View>
             <MaterialIcons name="play-circle-filled" size={30} color={COLORS.onPrimary} />
@@ -492,27 +510,32 @@ export default function QuizScreen({ navigation, route }) {
         <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
           {historyLoading && <ActivityIndicator style={{ marginTop: SPACING.xl }} size="large" color={COLORS.primary} />}
           {!historyLoading && history.length === 0 && (
-            <Text style={styles.emptyText}>Bạn chưa làm bộ đề nào. Kết quả các lần làm bài sẽ hiện ở đây.</Text>
+            <Text style={styles.emptyText}>Bạn chưa làm bài Quiz nào. Kết quả các lần làm bài sẽ hiện ở đây.</Text>
           )}
           {history.map((h) => {
             const score = Math.round(Number(h.score) || 0);
-            const quiz = quizzes.find((q) => q.quizId === h.quizId);
+            const isRandom = !!h.random;
+            const quiz = isRandom ? null : quizzes.find((q) => q.quizId === h.quizId);
             return (
               <Touchable
                 key={h.attemptId}
                 style={styles.historyCard}
-                onPress={() => quiz && startQuiz(quiz)}
-                disabled={!quiz || starting}
+                onPress={() => (isRandom ? startRandom() : quiz && startQuiz(quiz))}
+                disabled={(!isRandom && !quiz) || starting}
               >
                 <View style={styles.quizEmojiBox}>
-                  <Text style={styles.quizEmoji}>{h.quizEmoji || '📝'}</Text>
+                  {isRandom ? (
+                    <MaterialIcons name="shuffle" size={24} color={COLORS.primary} />
+                  ) : (
+                    <Text style={styles.quizEmoji}>{h.quizEmoji || '📝'}</Text>
+                  )}
                 </View>
                 <View style={styles.quizCardBody}>
                   <Text style={styles.quizCardTitle} numberOfLines={1}>{h.quizTitle}</Text>
                   <Text style={styles.quizCardDesc}>
                     {h.correctAnswers}/{h.totalQuestions} câu đúng · {formatDateTime(h.completedAt)}
                   </Text>
-                  {!quiz && <Text style={styles.historyNote}>Bộ đề đã bị ẩn</Text>}
+                  {!isRandom && !quiz && <Text style={styles.historyNote}>Bộ đề đã bị ẩn</Text>}
                 </View>
                 <View style={[styles.scoreBadge, h.passed ? styles.scorePass : styles.scoreFail]}>
                   <Text style={[styles.scoreText, { color: h.passed ? COLORS.onTertiaryFixed : COLORS.error }]}>{score}%</Text>
@@ -582,15 +605,15 @@ export default function QuizScreen({ navigation, route }) {
                 : 'Chưa vượt kỷ lục cũ của bạn ở bộ đề này nên không cộng thêm XP.'}
             </Text>
           )}
-          {activeQuiz && (
-            <Text style={styles.savedNote}>
-              {result.submitError
-                ? 'Không gửi được kết quả lên máy chủ, điểm chỉ hiển thị trên máy.'
-                : result.saved
+          <Text style={styles.savedNote}>
+            {result.submitError
+              ? 'Không gửi được kết quả lên máy chủ, điểm chỉ hiển thị trên máy.'
+              : result.saved
+                ? activeQuiz
                   ? 'Kết quả đã được lưu vào lịch sử học tập.'
-                  : 'Đăng nhập để lưu kết quả vào lịch sử học tập.'}
-            </Text>
-          )}
+                  : 'Kết quả đã được lưu vào lịch sử học tập. Quiz ngẫu nhiên không cộng XP.'
+                : 'Đăng nhập để lưu kết quả vào lịch sử học tập.'}
+          </Text>
 
           <Touchable style={styles.primaryActionButton} onPress={handleRestart}>
             <Text style={styles.primaryActionText}>Làm lại bài kiểm tra</Text>
@@ -654,7 +677,7 @@ export default function QuizScreen({ navigation, route }) {
           <View style={styles.quizVideo}>
             <VideoPlayer key={currentQ.id} uri={currentQ.videoUrl} poster={currentQ.videoThumb} height={200} />
           </View>
-        ) : (currentQ.videoThumb || !activeQuiz) && (
+        ) : !!currentQ.videoThumb && (
           <View style={styles.videoPlayerBox}>
             {currentQ.videoThumb ? (
               <Image source={{ uri: currentQ.videoThumb }} style={styles.videoImg} />
@@ -708,7 +731,12 @@ export default function QuizScreen({ navigation, route }) {
                   <View style={[styles.choiceBadge, badgeStyle]}>
                     <Text style={styles.choiceBadgeText}>{option.id}</Text>
                   </View>
-                  <Text style={[styles.choiceText, textStyle, { flex: 1 }]}>{option.text}</Text>
+                  {!!option.image && (
+                    <Image source={{ uri: option.image }} style={styles.choiceImage} accessibilityLabel={`Đáp án ${option.id}`} />
+                  )}
+                  {!!option.text && (
+                    <Text style={[styles.choiceText, textStyle, { flex: 1 }]}>{option.text}</Text>
+                  )}
                 </View>
 
                 {isSubmitted && isCorrectOption && (
@@ -750,7 +778,11 @@ export default function QuizScreen({ navigation, route }) {
                   color={selectedOption?.isCorrect ? COLORS.tertiaryContainer : COLORS.secondary}
                 />
                 <Text style={styles.feedbackHeading}>
-                  {selectedOption?.isCorrect ? `Tuyệt vời! +${currentQ.points} điểm` : 'Giải thích đáp án'}
+                  {selectedOption?.isCorrect
+                    ? typeof currentQ.points === 'number'
+                      ? `Tuyệt vời! +${currentQ.points} điểm`
+                      : 'Chính xác! 🎉'
+                    : 'Giải thích đáp án'}
                 </Text>
               </View>
             </View>
@@ -1191,6 +1223,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.onSurface,
+  },
+  choiceImage: {
+    width: 96,
+    height: 72,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surfaceContainerHigh,
   },
   choiceTextDefault: {
     color: COLORS.onSurface,
