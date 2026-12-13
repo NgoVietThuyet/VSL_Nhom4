@@ -218,8 +218,8 @@ export default function ProfileScreen({ navigation }) {
               <MaterialIcons name="local-fire-department" size={22} color={COLORS.secondary} />
             </View>
             <View style={styles.tileText}>
-              <Text style={styles.tileBigNumber}>{streakDays} ngày</Text>
               <Text style={styles.tileLabel}>Chuỗi học liên tục</Text>
+              <Text style={styles.tileBigNumber}>{streakDays} ngày</Text>
             </View>
           </View>
 
@@ -229,8 +229,8 @@ export default function ProfileScreen({ navigation }) {
               <MaterialIcons name="front-hand" size={22} color={COLORS.primary} />
             </View>
             <View style={styles.tileText}>
-              <Text style={styles.tileBigNumber}>{courseOverview?.masteredSigns ?? 0} từ</Text>
               <Text style={styles.tileLabel}>Ký hiệu đã thuộc</Text>
+              <Text style={styles.tileBigNumber}>{courseOverview?.masteredSigns ?? 0} từ</Text>
             </View>
           </View>
 
@@ -241,8 +241,8 @@ export default function ProfileScreen({ navigation }) {
                 <MaterialIcons name="neurology" size={22} color={COLORS.tertiary} />
               </View>
               <View style={styles.tileText}>
-                <Text style={styles.tileBigNumber}>{courseOverview?.aiAccuracy ?? 0}%</Text>
                 <Text style={styles.tileLabel}>Độ chuẩn AI khớp</Text>
+                <Text style={styles.tileBigNumber}>{courseOverview?.aiAccuracy ?? 0}%</Text>
               </View>
             </View>
           ) : (
@@ -251,8 +251,8 @@ export default function ProfileScreen({ navigation }) {
                 <MaterialIcons name="task-alt" size={22} color={COLORS.tertiary} />
               </View>
               <View style={styles.tileText}>
-                <Text style={styles.tileBigNumber}>{achievements?.stats?.quizzesPassed ?? 0} bộ</Text>
                 <Text style={styles.tileLabel}>Bộ đề Quiz đã đạt</Text>
+                <Text style={styles.tileBigNumber}>{achievements?.stats?.quizzesPassed ?? 0} bộ</Text>
               </View>
             </View>
           )}
@@ -263,8 +263,8 @@ export default function ProfileScreen({ navigation }) {
               <MaterialIcons name="military-tech" size={22} color={COLORS.secondaryContainer} />
             </View>
             <View style={styles.tileText}>
-              <Text style={styles.tileBigNumber}>{userXp.toLocaleString()}</Text>
               <Text style={styles.tileLabel}>Tổng điểm XP</Text>
+              <Text style={styles.tileBigNumber}>{userXp.toLocaleString()}</Text>
               {!!rank && <Text style={[styles.tileSubNote, { color: rank.color }]}>Hạng {rank.name}</Text>}
             </View>
           </View>
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
     color: COLORS.onSurface,
   },
   tileLabel: {
-    fontSize: 13,
+    ...TYPOGRAPHY.label,
     color: COLORS.onSurfaceVariant,
   },
   tileSubNote: {
