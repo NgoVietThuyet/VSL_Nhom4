@@ -217,8 +217,10 @@ export default function ProfileScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: COLORS.secondaryFixed }]}>
               <MaterialIcons name="local-fire-department" size={22} color={COLORS.secondary} />
             </View>
-            <Text style={styles.tileBigNumber}>{streakDays} ngày</Text>
-            <Text style={styles.tileLabel}>Chuỗi học liên tục</Text>
+            <View style={styles.tileText}>
+              <Text style={styles.tileBigNumber}>{streakDays} ngày</Text>
+              <Text style={styles.tileLabel}>Chuỗi học liên tục</Text>
+            </View>
           </View>
 
           {/* Tile 2: Mastered Signs */}
@@ -226,8 +228,10 @@ export default function ProfileScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: COLORS.primaryFixed }]}>
               <MaterialIcons name="front-hand" size={22} color={COLORS.primary} />
             </View>
-            <Text style={styles.tileBigNumber}>{courseOverview?.masteredSigns ?? 0} từ</Text>
-            <Text style={styles.tileLabel}>Ký hiệu đã thuộc</Text>
+            <View style={styles.tileText}>
+              <Text style={styles.tileBigNumber}>{courseOverview?.masteredSigns ?? 0} từ</Text>
+              <Text style={styles.tileLabel}>Ký hiệu đã thuộc</Text>
+            </View>
           </View>
 
           {/* Tile 3: AI Camera (khi bật) hoặc số bộ đề Quiz đã đạt */}
@@ -236,16 +240,20 @@ export default function ProfileScreen({ navigation }) {
               <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
                 <MaterialIcons name="neurology" size={22} color={COLORS.tertiary} />
               </View>
-              <Text style={styles.tileBigNumber}>{courseOverview?.aiAccuracy ?? 0}%</Text>
-              <Text style={styles.tileLabel}>Độ chuẩn AI khớp</Text>
+              <View style={styles.tileText}>
+                <Text style={styles.tileBigNumber}>{courseOverview?.aiAccuracy ?? 0}%</Text>
+                <Text style={styles.tileLabel}>Độ chuẩn AI khớp</Text>
+              </View>
             </View>
           ) : (
             <View style={[styles.bentoTile, { width: tileWidth }]}>
               <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
                 <MaterialIcons name="task-alt" size={22} color={COLORS.tertiary} />
               </View>
-              <Text style={styles.tileBigNumber}>{achievements?.stats?.quizzesPassed ?? 0} bộ</Text>
-              <Text style={styles.tileLabel}>Bộ đề Quiz đã đạt</Text>
+              <View style={styles.tileText}>
+                <Text style={styles.tileBigNumber}>{achievements?.stats?.quizzesPassed ?? 0} bộ</Text>
+                <Text style={styles.tileLabel}>Bộ đề Quiz đã đạt</Text>
+              </View>
             </View>
           )}
 
@@ -254,9 +262,11 @@ export default function ProfileScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: COLORS.surfaceContainerHigh }]}>
               <MaterialIcons name="military-tech" size={22} color={COLORS.secondaryContainer} />
             </View>
-            <Text style={styles.tileBigNumber}>{userXp.toLocaleString()}</Text>
-            <Text style={styles.tileLabel}>Tổng điểm XP</Text>
-            {!!rank && <Text style={[styles.tileSubNote, { color: rank.color }]}>Hạng {rank.name}</Text>}
+            <View style={styles.tileText}>
+              <Text style={styles.tileBigNumber}>{userXp.toLocaleString()}</Text>
+              <Text style={styles.tileLabel}>Tổng điểm XP</Text>
+              {!!rank && <Text style={[styles.tileSubNote, { color: rank.color }]}>Hạng {rank.name}</Text>}
+            </View>
           </View>
         </View>
 
@@ -546,16 +556,18 @@ const styles = StyleSheet.create({
   },
   bentoTile: {
     ...SURFACES.card,
-    padding: SPACING.md,
-    gap: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.lg,
+    gap: SPACING.lg,
   },
+  tileText: { flex: 1, minWidth: 0, gap: SPACING.xs },
   tileIconCircle: {
-    width: 40,
-    height: 40,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
   },
   tileBigNumber: {
     fontSize: 20,
