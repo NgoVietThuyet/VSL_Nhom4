@@ -47,9 +47,9 @@ public class DataInitializer implements CommandLineRunner {
                     .phone("0987654321")
                     .avatarUrl("https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80")
                     .role("STUDENT")
-                    .xp(1450)
-                    .level(3)
-                    .streakDays(5)
+                    .xp(0)
+                    .level(1)
+                    .streakDays(0)
                     .status(true)
                     .build();
             user = userRepository.save(user);
@@ -66,9 +66,9 @@ public class DataInitializer implements CommandLineRunner {
                     .phone("0912345678")
                     .avatarUrl("https://ui-avatars.com/api/?name=Admin+VSL&background=0284c7&color=fff")
                     .role("ADMIN")
-                    .xp(9999)
-                    .level(10)
-                    .streakDays(30)
+                    .xp(0)
+                    .level(1)
+                    .streakDays(0)
                     .status(true)
                     .build();
             userRepository.save(admin);

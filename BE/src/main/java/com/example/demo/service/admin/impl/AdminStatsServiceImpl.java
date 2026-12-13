@@ -7,6 +7,7 @@ import com.example.demo.entities.Topic;
 import com.example.demo.entities.User;
 import com.example.demo.repository.*;
 import com.example.demo.service.LearningStreakService;
+import com.example.demo.service.SystemConfigService;
 import com.example.demo.service.admin.AdminStatsService;
 import com.example.demo.shared.util.UserRoles;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class AdminStatsServiceImpl implements AdminStatsService {
     private final PracticeAttemptRepository practiceAttemptRepository;
     private final QuizAttemptRepository quizAttemptRepository;
     private final LearningStreakService learningStreakService;
+    private final SystemConfigService systemConfigService;
 
     @Override
     @Transactional(readOnly = true)
@@ -168,9 +170,11 @@ public class AdminStatsServiceImpl implements AdminStatsService {
                     .build()));
         }
 
+        int defaultPassScore = systemConfigService.getInt(SystemConfigService.QUIZ_PASS_SCORE);
         for (com.example.demo.entities.QuizAttempt q : quizAttemptRepository.findTop10ByOrderByStartedAtDesc()) {
             String topicName = q.getTopic() != null ? q.getTopic().getName() : "Tổng hợp";
-            boolean passed = q.getScore() != null && q.getScore().compareTo(BigDecimal.valueOf(80)) >= 0;
+            int passScore = q.getQuiz() != null ? q.getQuiz().getPassScore() : defaultPassScore;
+            boolean passed = q.getScore() != null && q.getScore().compareTo(BigDecimal.valueOf(passScore)) >= 0;
             rawActivities.add(new ActivityRecord(q.getStartedAt(), RecentActivityItem.builder()
                     .id("q_" + q.getAttemptId())
                     .type("QUIZ")

@@ -36,13 +36,14 @@ class MigrationTest {
             DataSource ds = pg.getPostgresDatabase();
             try (Connection c = ds.getConnection()) { c.createStatement().execute(LEGACY_SCHEMA); }
 
-            assertEquals(3, flyway(ds).migrate().migrationsExecuted);
+            assertEquals(4, flyway(ds).migrate().migrationsExecuted);
             try (Connection c = ds.getConnection()) {
                 assertTrue(tableExists(c, "recognition_sessions"));
                 assertTrue(tableExists(c, "quiz_sessions"));
                 assertTrue(tableExists(c, "quizzes"));
                 assertTrue(tableExists(c, "quiz_questions"));
                 assertTrue(tableExists(c, "quiz_options"));
+                assertTrue(tableExists(c, "system_configs"));
             }
             assertEquals(0, flyway(ds).migrate().migrationsExecuted, "second boot must not re-run anything");
         }
@@ -59,7 +60,7 @@ class MigrationTest {
                         + " topic_id BIGINT, created_at TIMESTAMPTZ NOT NULL, completed_at TIMESTAMPTZ,"
                         + " questions_json TEXT NOT NULL, answers_json TEXT NOT NULL, attempt_id BIGINT)");
             }
-            assertEquals(3, flyway(ds).migrate().migrationsExecuted);
+            assertEquals(4, flyway(ds).migrate().migrationsExecuted);
         }
     }
 }

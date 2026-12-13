@@ -165,7 +165,7 @@ public class SignServiceImpl implements SignService {
 
         LearningProgress savedProgress = progressRepository.save(progress);
         Map<String, Object> reward = learnerRewardService.reward(user,
-                firstTimeMastered ? LearnerRewardService.XP_SIGN_MASTERED : 0);
+                firstTimeMastered ? learnerRewardService.xpForSignMastered() : 0);
 
         LearningProgressResponse res = progressMapper.toLearningProgressResponse(savedProgress);
         res.setXpGained((Integer) reward.get("xpGained"));

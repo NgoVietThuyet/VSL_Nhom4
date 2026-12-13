@@ -19,14 +19,13 @@ import { pickAndUploadAvatar } from '../utils/avatar';
 import { setHapticsEnabled, isHapticsEnabled, feedback } from '../utils/feedback';
 import { FEATURES } from '../constants/features';
 
-// Hạng theo cấp độ (cấp tăng mỗi level * 500 XP)
-const RANKS = [
-  { minLevel: 20, name: 'Kim Cương', color: '#3b82f6' },
-  { minLevel: 10, name: 'Vàng', color: '#b7791f' },
-  { minLevel: 5, name: 'Bạc', color: '#64748b' },
-  { minLevel: 1, name: 'Đồng', color: '#9c4a1a' },
-];
-const rankOf = (level) => RANKS.find((r) => level >= r.minLevel) || RANKS[RANKS.length - 1];
+// Màu hiển thị theo mã hạng; tên hạng, mốc XP và danh hiệu cấp do Backend tính (GET /me/achievements)
+const RANK_COLORS = {
+  diamond: '#3b82f6',
+  gold: '#b7791f',
+  silver: '#64748b',
+  bronze: '#9c4a1a',
+};
 import Touchable from '../components/Touchable';
 import { resetToLogin } from '../navigation/navigationRef';
 import { confirmAction } from '../utils/notify';
@@ -91,12 +90,15 @@ export default function ProfileScreen({ navigation }) {
   const userEmail = profile?.email || '';
   const userAvatar = profile?.avatarUrl;
   const userRole = profile?.role === 'STUDENT' ? 'Học viên VSL' : (profile?.role || '');
-  const userLevel = profile?.level || 1;
-  const userXp = profile?.xp || 0;
-  const nextXp = userLevel * 500;
-  const xpPercent = Math.min(100, Math.round((userXp / nextXp) * 100));
+  const levelProgress = achievements?.levelProgress || null;
+  const userLevel = levelProgress?.level ?? profile?.level ?? 1;
+  const userXp = levelProgress?.xp ?? profile?.xp ?? 0;
+  const nextXp = levelProgress?.nextLevelXp ?? null;
+  const xpPercent = nextXp ? Math.min(100, Math.round((userXp / nextXp) * 100)) : 0;
   const streakDays = profile?.streakDays ?? 0;
-  const rank = rankOf(userLevel);
+  const rank = levelProgress
+    ? { name: levelProgress.rankName, color: RANK_COLORS[levelProgress.rankCode] || COLORS.primary }
+    : null;
   const badges = achievements?.badges || [];
 
   return (
@@ -169,11 +171,13 @@ export default function ProfileScreen({ navigation }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <MaterialIcons name="military-tech" size={18} color={COLORS.secondaryContainer} />
                 <Text style={styles.xpLevelTitle}>
-                  Cấp độ {userLevel}: Người Kết Nối VSL
+                  Cấp độ {userLevel}{levelProgress?.levelTitle ? `: ${levelProgress.levelTitle}` : ''}
                 </Text>
               </View>
               <Text style={styles.xpFractionText}>
-                {userXp.toLocaleString()} / {nextXp.toLocaleString()} XP
+                {nextXp
+                  ? `${userXp.toLocaleString()} / ${nextXp.toLocaleString()} XP`
+                  : `${userXp.toLocaleString()} XP`}
               </Text>
             </View>
 
@@ -188,9 +192,13 @@ export default function ProfileScreen({ navigation }) {
 
             <View style={styles.xpFooterRow}>
               <Text style={styles.xpNextLevelText}>
-                {nextXp > userXp ? `Chỉ còn ${nextXp - userXp} XP để lên Cấp ${userLevel + 1}` : `Đã đủ XP lên Cấp ${userLevel + 1} ở lần học tới`}
+                {!nextXp
+                  ? ''
+                  : nextXp > userXp
+                    ? `Chỉ còn ${(nextXp - userXp).toLocaleString()} XP để lên Cấp ${userLevel + 1}`
+                    : `Đã đủ XP lên Cấp ${userLevel + 1} ở lần học tới`}
               </Text>
-              <Text style={[styles.xpRankText, { color: rank.color }]}>Hạng {rank.name} VSL</Text>
+              {!!rank && <Text style={[styles.xpRankText, { color: rank.color }]}>Hạng {rank.name} VSL</Text>}
             </View>
           </View>
         </View>
@@ -246,7 +254,7 @@ export default function ProfileScreen({ navigation }) {
             </View>
             <Text style={styles.tileBigNumber}>{userXp.toLocaleString()}</Text>
             <Text style={styles.tileLabel}>Tổng điểm XP</Text>
-            <Text style={[styles.tileSubNote, { color: rank.color }]}>Hạng {rank.name}</Text>
+            {!!rank && <Text style={[styles.tileSubNote, { color: rank.color }]}>Hạng {rank.name}</Text>}
           </View>
         </View>
 

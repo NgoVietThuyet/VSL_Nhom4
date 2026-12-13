@@ -17,6 +17,8 @@ public interface SignRepository extends JpaRepository<Sign, Long> {
 
     List<Sign> findTop6ByIsActiveOrderBySignIdAsc(Boolean isActive);
 
+    List<Sign> findByIsActiveOrderBySignIdAsc(Boolean isActive);
+
     long countByIsActive(Boolean isActive);
 
     long countByIsActiveAndContentType(Boolean isActive, String contentType);

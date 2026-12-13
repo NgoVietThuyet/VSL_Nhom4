@@ -34,6 +34,7 @@ public class ProfileService {
     private final SignRepository signRepository;
     private final QuizAttemptRepository quizAttemptRepository;
     private final LearningStreakService learningStreakService;
+    private final LearnerRewardService learnerRewardService;
 
     public User requireUser(String email) {
         if (email == null || email.isBlank()) throw new AppException(ErrorCode.UNAUTHENTICATED);
@@ -125,6 +126,8 @@ public class ProfileService {
                 "quizzesPassed", quizzesPassed,
                 "completedTopics", completedTopics,
                 "level", level));
+        // Mốc XP lên cấp, danh hiệu và hạng: tính ở Backend theo cấu hình hệ thống
+        res.put("levelProgress", learnerRewardService.levelProgress(user));
         return res;
     }
 

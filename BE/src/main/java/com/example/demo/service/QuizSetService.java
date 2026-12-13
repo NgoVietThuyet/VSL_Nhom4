@@ -35,6 +35,12 @@ public class QuizSetService {
     private final SignRepository signRepository;
     private final UserRepository userRepository;
     private final LearnerRewardService learnerRewardService;
+    private final SystemConfigService systemConfigService;
+
+    /** Điểm đạt cho bộ đề không ghi điểm đạt riêng và cho Quiz ngẫu nhiên (Admin > Hệ thống). */
+    public int defaultPassScore() {
+        return systemConfigService.getInt(SystemConfigService.QUIZ_PASS_SCORE);
+    }
 
     // ───────────────────────────── Admin ─────────────────────────────
 
@@ -191,29 +197,33 @@ public class QuizSetService {
                 .collect(Collectors.toList());
     }
 
-    /** Lịch sử làm bộ đề của học viên (30 lượt gần nhất). */
+    /** Lịch sử làm bài của học viên (30 lượt gần nhất): bộ đề do admin soạn và Quiz ngẫu nhiên (quizId = null). */
     public List<Map<String, Object>> myHistory(String userEmail) {
         User user = userEmail != null ? userRepository.findByEmail(userEmail).orElse(null) : null;
         if (user == null) {
             throw new com.example.demo.shared.exception.AppException(
                     com.example.demo.shared.exception.ErrorCode.UNAUTHENTICATED);
         }
-        return quizAttemptRepository.findTop30ByUser_UserIdAndQuizIsNotNullOrderByCompletedAtDesc(user.getUserId())
+        int randomPassScore = defaultPassScore();
+        return quizAttemptRepository.findTop30ByUser_UserIdOrderByStartedAtDesc(user.getUserId())
                 .stream().map(a -> {
                     Quiz q = a.getQuiz();
+                    int passScore = q != null ? q.getPassScore() : randomPassScore;
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("attemptId", a.getAttemptId());
-                    m.put("quizId", q.getQuizId());
-                    m.put("quizTitle", q.getTitle());
-                    m.put("quizEmoji", q.getEmoji());
+                    m.put("quizId", q != null ? q.getQuizId() : null);
+                    m.put("quizTitle", q != null ? q.getTitle()
+                            : "Quiz ngẫu nhiên" + (a.getTopic() != null ? ": " + a.getTopic().getName() : ""));
+                    m.put("quizEmoji", q != null ? q.getEmoji() : null);
+                    m.put("random", q == null);
                     m.put("score", a.getScore());
                     m.put("correctAnswers", a.getCorrectAnswers());
                     m.put("totalQuestions", a.getTotalQuestions());
-                    m.put("passScore", q.getPassScore());
+                    m.put("passScore", passScore);
                     m.put("passed", a.getScore() != null
-                            && a.getScore().compareTo(BigDecimal.valueOf(q.getPassScore())) >= 0);
+                            && a.getScore().compareTo(BigDecimal.valueOf(passScore)) >= 0);
                     m.put("completedAt", a.getCompletedAt() != null ? a.getCompletedAt() : a.getStartedAt());
-                    m.put("published", Boolean.TRUE.equals(q.getIsPublished()));
+                    m.put("published", q != null && Boolean.TRUE.equals(q.getIsPublished()));
                     return m;
                 }).collect(Collectors.toList());
     }
@@ -295,7 +305,7 @@ public class QuizSetService {
                     .completedAt(now)
                     .build();
             attemptId = quizAttemptRepository.save(attempt).getAttemptId();
-            reward = learnerRewardService.reward(user, newlyCorrect * LearnerRewardService.XP_PER_QUIZ_CORRECT);
+            reward = learnerRewardService.reward(user, newlyCorrect * learnerRewardService.xpPerQuizCorrect());
         }
 
         Map<String, Object> res = new LinkedHashMap<>();
@@ -336,7 +346,7 @@ public class QuizSetService {
         if (Boolean.TRUE.equals(req.getIsPublished()) && qs.isEmpty()) {
             throw new BadRequestException("Bộ đề cần ít nhất 1 câu hỏi để xuất bản");
         }
-        int passScore = req.getPassScore() != null ? req.getPassScore() : 80;
+        int passScore = req.getPassScore() != null ? req.getPassScore() : defaultPassScore();
         if (passScore < 0 || passScore > 100) {
             throw new BadRequestException("Điểm đạt phải trong khoảng 0–100");
         }
