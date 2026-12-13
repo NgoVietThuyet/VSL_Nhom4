@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image, Lin
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useIsFocused } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
+import { COLORS, SPACING, RADIUS, TOUCH_TARGET, TYPOGRAPHY } from '../constants/theme';
 import HandLandmarksSVG from '../components/HandLandmarksSVG';
 import LiveRecognizer from '../components/LiveRecognizer';
 import { apiGetRecognitionCapabilities, apiCreatePracticeSession, apiRecognizePhoto, apiAnswerQuiz, getAuthToken } from '../api/apiClient';
@@ -16,8 +18,7 @@ const MESSAGES = {
   landmarker_unavailable: 'Dịch vụ chưa được cài mô hình phát hiện bàn tay.',
 };
 
-// On web both modes run realtime in the browser (components/LiveRecognizer.web.js).
-// Quiz camera questions keep the photo flow: the server grades the uploaded attempt.
+// Web nhận diện trực tiếp; câu hỏi camera trong Quiz vẫn dùng luồng chụp ảnh.
 const LIVE = Platform.OS === 'web';
 const MODES = ['explore', 'practice'];
 const MODE_TEXT = { explore: 'Nhận diện tự do', practice: 'Luyện theo mẫu' };
@@ -121,14 +122,15 @@ export default function AICameraScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.root}>
+      {focused && <StatusBar style="light" backgroundColor={COLORS.inverseSurface} />}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} disabled={!navigation.canGoBack()}><Text style={styles.link}>Quay lại</Text></TouchableOpacity>
-        <Text style={styles.title}>{quiz ? `Quiz · Câu ${quiz.index + 1}` : 'Luyện ký tự VSL'}</Text>
+        <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} disabled={!navigation.canGoBack()}><Text style={styles.link}>Quay lại</Text></TouchableOpacity>
+        <Text pointerEvents="none" style={styles.title}>{quiz ? `Quiz · Câu ${quiz.index + 1}` : 'Luyện ký tự VSL'}</Text>
       </View>
       {!quiz && <View style={styles.tabs}>
         {MODES.map(value => <TouchableOpacity key={value} disabled={busy}
           onPress={() => { setMode(value); reset(); }} style={[styles.tab,mode===value && styles.selected]}>
-          <Text style={styles.text}>{MODE_TEXT[value]}</Text>
+          <Text style={styles.tabText}>{MODE_TEXT[value]}</Text>
         </TouchableOpacity>)}
       </View>}
       {LIVE && !quiz ? <LiveRecognizer target={sign?.word} pickTarget={mode==='practice'} active={focused} /> : <>
@@ -189,11 +191,12 @@ export default function AICameraScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  root:{flex:1,backgroundColor:'#101d1b'}, header:{padding:16,flexDirection:'row',gap:20,alignItems:'center'},
-  title:{color:'#fff',fontSize:20,fontWeight:'700'},text:{color:'#fff',fontSize:15},link:{color:'#9cf2e8',fontSize:14},
-  tabs:{flexDirection:'row',paddingHorizontal:12,gap:8},tab:{padding:12,borderRadius:12,backgroundColor:'#283b38'},selected:{backgroundColor:'#00695c'},
-  target:{padding:12,gap:6},note:{color:'#c2d5d1',marginTop:6,fontSize:13},camera:{flex:1,minHeight:320,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  root:{flex:1,backgroundColor:COLORS.inverseSurface}, header:{minHeight:64,paddingHorizontal:SPACING.lg,flexDirection:'row',alignItems:'center'},
+  headerBack:{zIndex:1},title:{...TYPOGRAPHY.title,color:COLORS.inverseOnSurface,position:'absolute',left:0,right:0,textAlign:'center',paddingHorizontal:96},text:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,flexShrink:1},link:{...TYPOGRAPHY.label,color:COLORS.primaryFixed,paddingVertical:SPACING.md},
+  tabs:{flexDirection:'row',paddingHorizontal:SPACING.lg,gap:SPACING.sm},tab:{flex:1,minWidth:0,padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,backgroundColor:COLORS.inverseSurfaceRaised,alignItems:'center',justifyContent:'center'},selected:{backgroundColor:COLORS.primary},
+  tabText:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,textAlign:'center'},
+  target:{padding:12,gap:6},note:{...TYPOGRAPHY.caption,color:COLORS.primaryFixed,marginTop:SPACING.sm},camera:{flex:1,minHeight:320,marginHorizontal:SPACING.lg,marginTop:SPACING.lg,borderWidth:1,borderColor:COLORS.outlineVariant,borderRadius:RADIUS.lg,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
   permission:{padding:20,gap:16},countdown:{position:'absolute',fontSize:70,color:'#fff',fontWeight:'700'},
-  feedback:{flexGrow:0,flexShrink:0,maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
-  button:{backgroundColor:'#00695c',padding:14,borderRadius:12},
+  feedback:{flexGrow:0,flexShrink:0,maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:SPACING.lg,flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:SPACING.sm},
+  button:{backgroundColor:COLORS.primary,padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,justifyContent:'center',alignItems:'center'},
 });

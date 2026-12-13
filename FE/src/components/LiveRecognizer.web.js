@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { COLORS, SPACING, RADIUS, TOUCH_TARGET, TYPOGRAPHY } from '../constants/theme';
 
 // In-browser realtime recognition: MediaPipe Hand Landmarker -> hand-skeleton image -> ResNet18 (ONNX).
 // The skeleton image replicates kimcuongdev's HandSkeletonExtractor (see AI/tools/live_alphabet.py),
@@ -338,9 +339,11 @@ export default function LiveRecognizer({ target, pickTarget = false, onMatch, ac
       {pickTarget && labels && (
         <ScrollView horizontal style={styles.chips} contentContainerStyle={styles.chipsRow}>
           {labels.map((l) => (
-            <Pressable key={l} onPress={() => setPicked(l)}
+            <Pressable key={l} onPress={() => setPicked(l)} accessibilityRole="button"
+              accessibilityLabel={`Luyện ký hiệu ${LABEL_TEXT[l] || l}`}
+              accessibilityState={{ selected: targetLabel === l }}
               style={[styles.chip, targetLabel === l && styles.chipOn]}>
-              <Text style={styles.chipText}>{LABEL_TEXT[l] || l}</Text>
+              <Text style={[styles.chipText, targetLabel === l && styles.chipTextOn]}>{LABEL_TEXT[l] || l}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -364,17 +367,18 @@ export default function LiveRecognizer({ target, pickTarget = false, onMatch, ac
 const styles = StyleSheet.create({
   root: { flex: 1 },
   stage: { flex: 1, minHeight: 240, backgroundColor: '#000', position: 'relative', overflow: 'hidden' },
-  banner: { position: 'absolute', top: 0, left: 0, right: 0, padding: 12, backgroundColor: 'rgba(0,0,0,0.55)' },
-  big: { color: '#69f0ae', fontSize: 34, fontWeight: '800' },
-  ok: { color: '#b9f6ca' },
-  okText: { color: '#b9f6ca', fontSize: 16, fontWeight: '700', marginTop: 2 },
-  small: { color: '#c2d5d1', fontSize: 13, marginTop: 4 },
-  info: { padding: 12 },
+  banner: { position: 'absolute', top: 0, left: 0, right: 0, padding: SPACING.md, backgroundColor: 'rgba(0,0,0,0.72)' },
+  big: { ...TYPOGRAPHY.screenTitle, color: COLORS.primaryFixed },
+  ok: { color: COLORS.primaryFixed },
+  okText: { ...TYPOGRAPHY.label, color: COLORS.primaryFixed, marginTop: SPACING.xs },
+  small: { ...TYPOGRAPHY.caption, color: COLORS.inverseOnSurface, marginTop: SPACING.xs },
+  info: { padding: SPACING.md, gap: SPACING.xs },
   chips: { flexGrow: 0, flexShrink: 0 },
-  chipsRow: { padding: 8, gap: 6 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#283b38' },
-  chipOn: { backgroundColor: '#00695c' },
-  chipText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  error: { color: '#ffb4ab', marginBottom: 6 },
-  note: { color: '#8fa9a4', fontSize: 12, marginTop: 6 },
+  chipsRow: { padding: SPACING.sm, gap: SPACING.sm },
+  chip: { minHeight: TOUCH_TARGET, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: RADIUS.md, backgroundColor: COLORS.inverseSurfaceRaised, justifyContent: 'center' },
+  chipOn: { backgroundColor: COLORS.primaryFixed },
+  chipText: { ...TYPOGRAPHY.label, color: COLORS.inverseOnSurface },
+  chipTextOn: { color: COLORS.onPrimaryFixedVariant },
+  error: { ...TYPOGRAPHY.body, color: '#FFB4AB', marginBottom: SPACING.xs },
+  note: { ...TYPOGRAPHY.caption, color: COLORS.primaryFixed, marginTop: SPACING.xs },
 });

@@ -11,9 +11,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, SURFACES, TYPOGRAPHY, CONTENT_MAX_WIDTH } from '../constants/theme';
 import Header from '../components/Header';
-import VideoPlayer from '../components/VideoPlayer';
+
 import { apiGetLessonDetail } from '../api/apiClient';
 import { mapLesson } from '../api/mappers';
 import Touchable from '../components/Touchable';
@@ -68,7 +68,7 @@ export default function LessonDetailScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <Header title={lesson.title} showBack={true} onBack={() => navigation.goBack()} />
+      <Header title="Bài học" showBack={true} onBack={() => navigation.goBack()} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -199,7 +199,10 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SPACING.margin,
     paddingTop: SPACING.sm,
-    paddingBottom: 100,
+    paddingBottom: SPACING.xxxl,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   emptyText: {
     fontSize: 14,
@@ -208,22 +211,17 @@ const styles = StyleSheet.create({
     marginTop: SPACING.lg,
   },
   infoCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
+    ...SURFACES.card,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xxl,
     gap: SPACING.sm,
-    ...SHADOWS.sm,
   },
   topicLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...TYPOGRAPHY.caption,
     color: COLORS.primary,
-    textTransform: 'uppercase',
   },
   lessonTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    ...TYPOGRAPHY.title,
     color: COLORS.onSurface,
   },
   metaRow: {
@@ -235,10 +233,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.surfaceContainerLow,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
   },
   metaText: {
     fontSize: 12,
@@ -250,15 +244,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   objectivesCard: {
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
+    ...SURFACES.card,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xxl,
   },
   objectivesText: {
-    fontSize: 14,
+    ...TYPOGRAPHY.body,
     color: COLORS.onSurface,
-    lineHeight: 19,
   },
   sectionTitleRow: {
     flexDirection: 'row',
@@ -275,13 +267,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   signCard: {
+    ...SURFACES.card,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.sm,
-    ...SHADOWS.sm,
+    padding: SPACING.md,
   },
   thumbBox: {
     width: 64,
@@ -312,7 +302,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   orderText: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '700',
     color: '#fff',
   },
@@ -331,20 +321,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statusText: {
-    fontSize: 12,
+    ...TYPOGRAPHY.caption,
     fontWeight: '600',
   },
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainerLowest,
     paddingHorizontal: SPACING.margin,
     paddingVertical: SPACING.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.surfaceContainerHigh,
-    ...SHADOWS.lg,
+    borderTopColor: COLORS.outlineVariant,
   },
   startButton: {
     height: 52,

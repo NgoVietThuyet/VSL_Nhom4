@@ -7,20 +7,17 @@ import {
   ScrollView,
   Image,
   Platform,
-  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH, FONT } from '../constants/theme';
-import { FEATURES, COMING_SOON_LABEL } from '../constants/features';
+import { COLORS, SPACING, RADIUS, SURFACES, TYPOGRAPHY, CONTENT_MAX_WIDTH } from '../constants/theme';
 import { apiGetDashboard } from '../api/apiClient';
 import { mapSign } from '../api/mappers';
-import CircularProgress from '../components/CircularProgress';
+import { FEATURES, COMING_SOON_LABEL } from '../constants/features';
 import Touchable from '../components/Touchable';
-import { PopIn } from '../components/Motion';
-
-const percentOf = (done, total) => (total > 0 ? Math.round((done / total) * 100) : 0);
+import ScreenState from '../components/ScreenState';
+import ProgressBar from '../components/ProgressBar';
 
 export default function HomeScreen({ navigation }) {
   const [dashboardData, setDashboardData] = useState(null);
@@ -57,7 +54,7 @@ export default function HomeScreen({ navigation }) {
     topicId: dashboardData.currentTopic.topicId,
     number: dashboardData.currentTopic.displayOrder,
     title: dashboardData.currentTopic.name,
-    emoji: dashboardData.currentTopic.emoji || '📚',
+    emoji: dashboardData.currentTopic.emoji || '',
     level: dashboardData.currentTopic.level || '',
     description: dashboardData.currentTopic.description,
     progress: dashboardData.currentTopicProgress ?? 0,
@@ -73,7 +70,7 @@ export default function HomeScreen({ navigation }) {
       key={item.id}
       style={styles.signCard}
       onPress={() => navigation.navigate('SignDetail', { sign: item })}
-      accessibilityLabel={`Ký hiệu ${item.word}`}
+      activeOpacity={0.85}
     >
       <View style={styles.signImageWrap}>
         {item.videoThumb ? (
@@ -85,48 +82,37 @@ export default function HomeScreen({ navigation }) {
         )}
         {!!item.duration && (
           <View style={styles.durationBadge}>
-            <MaterialIcons name="play-arrow" size={14} color="#fff" />
+            <MaterialIcons name="play-arrow" size={12} color="#fff" />
             <Text style={styles.durationText}>{item.duration}</Text>
           </View>
         )}
       </View>
       <View style={styles.signCardContent}>
-        <Text style={styles.signWord} numberOfLines={1}>{item.word}</Text>
+        <Text style={styles.signWord} numberOfLines={2}>{item.word}</Text>
       </View>
     </Touchable>
   );
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safeArea, styles.centerState]} edges={['top', 'left', 'right']}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <ScreenState kind="loading" title="Đang tải trang chủ" style={{ flex: 1 }} />
       </SafeAreaView>
     );
   }
 
   if (!dashboardData) {
     return (
-      <SafeAreaView style={[styles.safeArea, styles.centerState]} edges={['top', 'left', 'right']}>
-        <MaterialIcons name="cloud-off" size={48} color={COLORS.outline} />
-        <Text style={styles.emptyText}>Không tải được dữ liệu từ máy chủ.</Text>
-        <Touchable
-          style={styles.retryButton}
-          onPress={() => {
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <ScreenState kind="error" title="Không tải được trang chủ"
+          message="Vui lòng kiểm tra kết nối rồi thử lại."
+          actionLabel="Thử lại" onAction={() => {
             setLoading(true);
             fetchDashboard();
-          }}
-        >
-          <MaterialIcons name="refresh" size={20} color={COLORS.onPrimary} />
-          <Text style={styles.retryButtonText}>Thử lại</Text>
-        </Touchable>
+          }} style={{ flex: 1 }} />
       </SafeAreaView>
     );
   }
-
-  const masteredSigns = courseOverview.masteredSigns ?? 0;
-  const totalSigns = courseOverview.totalSigns ?? 0;
-  const masteredPhrases = courseOverview.masteredPhrases ?? 0;
-  const totalPhrases = courseOverview.totalPhrases ?? 0;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -144,171 +130,131 @@ export default function HomeScreen({ navigation }) {
           />
         }
       >
-        {/* Thanh người dùng: avatar, chuỗi ngày học, XP */}
+        {/* Top User Bar */}
         <View style={styles.topBar}>
           <Touchable
             style={styles.profileRow}
             onPress={() => navigation.navigate('Profile')}
-            accessibilityLabel="Mở trang cá nhân"
+            activeOpacity={0.8}
           >
             {user.avatarUrl ? (
-              <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+              <Image
+                source={{ uri: user.avatarUrl }}
+                style={styles.avatar}
+              />
             ) : (
               <View style={[styles.avatar, styles.avatarPlaceholder]}>
                 <MaterialIcons name="person" size={24} color={COLORS.primary} />
               </View>
             )}
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.greetingText}>Xin chào,</Text>
-              <Text style={styles.userName} numberOfLines={1}>{user.fullName || ''} 👋</Text>
+              <Text style={styles.userName} numberOfLines={2}>{user.fullName || ''}</Text>
             </View>
           </Touchable>
 
-          <View style={styles.topBadgesRow}>
-            <PopIn style={styles.streakBadge} popKey={user.streakDays}>
-              <MaterialIcons name="local-fire-department" size={20} color={COLORS.secondary} />
-              <Text style={styles.streakText}>{user.streakDays ?? 0} ngày</Text>
-            </PopIn>
-            <View style={styles.xpBadge}>
-              <MaterialIcons name="military-tech" size={20} color={COLORS.primary} />
-              <Text style={styles.xpText}>{(user.xp ?? 0).toLocaleString()} XP</Text>
-            </View>
+          <View style={styles.streakBadge}>
+            <MaterialIcons name="local-fire-department" size={18} color={COLORS.secondary} />
+            <Text style={styles.streakText}>{user.streakDays ?? 0} ngày</Text>
           </View>
         </View>
 
-        {/* Hành động chính: Học tiếp */}
-        <Touchable
-          style={styles.heroCard}
-          onPress={() =>
-            currentTopic
-              ? navigation.navigate('TopicDetail', { topic: currentTopic })
-              : navigation.navigate('Topics')
-          }
-          haptic="light"
-          accessibilityLabel={currentTopic ? `Học tiếp: ${currentTopic.title}` : 'Chọn chủ đề để bắt đầu học'}
-        >
-          <View style={styles.heroTop}>
-            <View style={styles.heroEmojiBox}>
-              <Text style={styles.heroEmoji}>{currentTopic ? currentTopic.emoji : '🚀'}</Text>
-            </View>
-            <View style={styles.heroTextCol}>
-              <Text style={styles.heroLabel}>
-                {currentTopic
-                  ? `ĐANG HỌC${currentTopic.level ? ` • ${currentTopic.level}` : ''}`
-                  : 'BẮT ĐẦU'}
-              </Text>
-              <Text style={styles.heroTitle} numberOfLines={2}>
-                {currentTopic ? `Học tiếp: ${currentTopic.title}` : 'Chọn chủ đề đầu tiên'}
-              </Text>
-            </View>
-            <View style={styles.heroArrow}>
-              <MaterialIcons name="arrow-forward" size={24} color={COLORS.primary} />
-            </View>
-          </View>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Tiếp tục học</Text>
+        </View>
 
-          {!!currentTopic && (
-            <View style={styles.heroProgress}>
-              <View style={styles.heroBarTrack}>
-                <View style={[styles.heroBarFill, { width: `${currentTopic.progress}%` }]} />
+        {currentTopic ? (
+          <Touchable
+            style={styles.activeTopicCard}
+            onPress={() => navigation.navigate('TopicDetail', { topic: currentTopic })}
+            activeOpacity={0.88}
+            accessibilityRole="button"
+            accessibilityLabel={`Tiếp tục chủ đề ${currentTopic.title}, đã thuộc ${currentTopic.completedSigns} trên ${currentTopic.signsCount} ký hiệu`}
+          >
+            <View style={styles.activeTopicTop}>
+              <View style={styles.topicIconLarge}>
+                <MaterialIcons name="sign-language" size={24} color={COLORS.primary} />
               </View>
-              <Text style={styles.heroProgressText}>
-                Đã thuộc {currentTopic.completedSigns} / {currentTopic.signsCount} ký hiệu · {currentTopic.progress}%
-              </Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.activeTopicTitle}>{currentTopic.title}</Text>
+                <Text style={styles.activeTopicCount}>
+                  Đã thuộc {currentTopic.completedSigns} / {currentTopic.signsCount} ký hiệu · {currentTopic.progress}%
+                </Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={24} color={COLORS.primary} />
             </View>
-          )}
-        </Touchable>
-
-        {/* Hành động phụ */}
-        <View style={styles.quickActionsRow}>
-          <Touchable
-            style={[styles.quickBtn, styles.quickBtnOutline]}
-            onPress={() => navigation.navigate('Quiz')}
-            accessibilityLabel="Làm quiz ngày"
-          >
-            <View style={[styles.quickIconBox, { backgroundColor: COLORS.secondaryFixed }]}>
-              <MaterialIcons name="psychology-alt" size={24} color={COLORS.secondary} />
-            </View>
-            <View style={styles.quickTextCol}>
-              <Text style={styles.quickTitle}>Quiz ngày</Text>
-              <Text style={styles.quickSub}>Ôn luyện 5 phút</Text>
-            </View>
+            <ProgressBar label="Tiến độ chủ đề" progress={currentTopic.progress} style={{ marginTop: SPACING.md }} />
           </Touchable>
+        ) : (
+          <Touchable style={styles.activeTopicCard} onPress={() => navigation.navigate('Topics')} accessibilityLabel="Chọn chủ đề để bắt đầu học"><Text style={styles.activeTopicTitle}>Chọn chủ đề đầu tiên</Text></Touchable>
+        )}
 
+        <View style={styles.quickActions}>
           <Touchable
-            style={[styles.quickBtn, styles.quickBtnOutline, !FEATURES.aiCamera && styles.quickBtnSoon]}
+            style={styles.actionRow}
             onPress={() => navigation.navigate('AICamera', { sign: displaySigns[0] || {} })}
+            activeOpacity={0.85}
             disabled={!FEATURES.aiCamera}
-            accessibilityLabel={FEATURES.aiCamera ? 'Luyện AI Camera' : `Luyện AI Camera, ${COMING_SOON_LABEL}`}
+            accessibilityLabel={FEATURES.aiCamera ? "Luyện AI Camera" : `Luyện AI Camera, ${COMING_SOON_LABEL}`}
+            accessibilityRole="button"
           >
-            <View style={[styles.quickIconBox, { backgroundColor: COLORS.primaryFixed }]}>
-              <MaterialIcons name="photo-camera-front" size={24} color={COLORS.primary} />
-            </View>
-            <View style={styles.quickTextCol}>
-              <Text style={styles.quickTitle}>Luyện AI</Text>
-              <Text style={styles.quickSub}>
-                {FEATURES.aiCamera ? 'Mở camera thực hành' : COMING_SOON_LABEL}
-              </Text>
-            </View>
+            <MaterialIcons name="photo-camera-front" size={22} color={COLORS.primary} />
+            <Text style={styles.actionRowText}>{FEATURES.aiCamera ? "Luyện AI Camera" : `Luyện AI Camera · ${COMING_SOON_LABEL}`}</Text>
+            <MaterialIcons name="chevron-right" size={22} color={COLORS.outline} />
+          </Touchable>
+          <Touchable
+            style={styles.actionRow}
+            onPress={() => navigation.navigate('Quiz')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <MaterialIcons name="psychology-alt" size={22} color={COLORS.primary} />
+            <Text style={styles.actionRowText}>Làm Quiz</Text>
+            <MaterialIcons name="chevron-right" size={22} color={COLORS.outline} />
           </Touchable>
         </View>
 
-        {/* Tiến độ tổng quan (gọn) */}
+        {/* Master Course Progress Card */}
         <View style={styles.progressCard}>
           <View style={styles.progressHeader}>
-            <View style={styles.progressHeaderText}>
-              <Text style={styles.roadmapTag}>LỘ TRÌNH TỔNG QUAN</Text>
-              <Text style={styles.courseTitle} numberOfLines={1}>{courseOverview.courseTitle || ''}</Text>
-            </View>
-            {!!courseOverview.levelTitle && (
-              <View style={styles.levelBadge}>
-                <Text style={styles.levelBadgeText}>{courseOverview.levelTitle}</Text>
-              </View>
-            )}
+            <Text style={styles.courseTitle}>{courseOverview.courseTitle || 'Tiến độ học tập'}</Text>
+            <Text style={styles.progressPercent}>{courseOverview.overallProgress ?? 0}%</Text>
           </View>
-
-          <View style={styles.progressVisualRow}>
-            <CircularProgress
-              size={80}
-              strokeWidth={7}
-              progress={courseOverview.overallProgress ?? 0}
-              label={`${courseOverview.overallProgress ?? 0}%`}
-            />
-
-            <View style={styles.linearStatsCol}>
-              <View style={styles.statLine}>
-                <View style={styles.statLabelRow}>
-                  <Text style={styles.statLabel}>Ký hiệu từ vựng</Text>
-                  <Text style={styles.statValue}>{masteredSigns} / {totalSigns}</Text>
-                </View>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      { width: `${percentOf(masteredSigns, totalSigns)}%`, backgroundColor: COLORS.primary },
-                    ]}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.statLine}>
-                <View style={styles.statLabelRow}>
-                  <Text style={styles.statLabel}>Câu giao tiếp</Text>
-                  <Text style={styles.statValue}>{masteredPhrases} / {totalPhrases}</Text>
-                </View>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      { width: `${percentOf(masteredPhrases, totalPhrases)}%`, backgroundColor: COLORS.secondaryContainer },
-                    ]}
-                  />
-                </View>
-              </View>
-            </View>
+          <ProgressBar label="Tiến độ học tập" progress={courseOverview.overallProgress ?? 0} />
+          <View style={styles.progressMeta}>
+            <Text style={styles.progressMetaText}>
+              Ký hiệu {courseOverview.masteredSigns ?? 0}/{courseOverview.totalSigns ?? 0}
+            </Text>
+            <Text style={styles.progressMetaText}>
+              Câu giao tiếp {courseOverview.masteredPhrases ?? 0}/{courseOverview.totalPhrases ?? 0}
+            </Text>
           </View>
+          {!!courseOverview.levelTitle && <Text style={styles.levelText}>{courseOverview.levelTitle}</Text>}
         </View>
 
-        {/* Từ cần ôn tập */}
+        {/* Recommended Daily Signs Carousel/List */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Gợi ý học tiếp</Text>
+          {currentTopic && (
+            <Touchable onPress={() => navigation.navigate('TopicDetail', { topic: currentTopic })}>
+              <Text style={styles.sectionLink}>Khám phá</Text>
+            </Touchable>
+          )}
+        </View>
+
+        {displaySigns.length === 0 ? (
+          <Text style={styles.emptyInlineText}>Chưa có ký hiệu nào.</Text>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.signsCarousel}
+          >
+            {displaySigns.map(renderSignCard)}
+          </ScrollView>
+        )}
+
+        {/* Signs To Review */}
         {reviewSigns.length > 0 && (
           <>
             <View style={styles.sectionHeader}>
@@ -321,41 +267,10 @@ export default function HomeScreen({ navigation }) {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.signsCarousel}
-              style={styles.carouselSpacing}
             >
               {reviewSigns.map(renderSignCard)}
             </ScrollView>
           </>
-        )}
-
-        {/* Gợi ý học tiếp: ký hiệu chưa thuộc, ưu tiên chủ đề đang học (BE) */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Gợi ý học tiếp</Text>
-          <Touchable
-            style={styles.sectionLinkBtn}
-            onPress={() =>
-              currentTopic
-                ? navigation.navigate('TopicDetail', { topic: currentTopic })
-                : navigation.navigate('Topics')
-            }
-          >
-            <Text style={styles.sectionLink}>{currentTopic ? 'Khám phá' : 'Xem chủ đề'}</Text>
-          </Touchable>
-        </View>
-
-        {displaySigns.length === 0 ? (
-          <Text style={styles.emptyInlineText}>
-            {totalSigns > 0 ? 'Bạn đã thuộc hết các ký hiệu hiện có 🎉' : 'Chưa có ký hiệu nào.'}
-          </Text>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.signsCarousel}
-            style={styles.carouselSpacing}
-          >
-            {displaySigns.map(renderSignCard)}
-          </ScrollView>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -367,381 +282,176 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.surface,
   },
-  centerState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.margin,
-  },
-  emptyText: {
-    fontSize: FONT.body,
-    color: COLORS.onSurfaceVariant,
-    textAlign: 'center',
-  },
   emptyInlineText: {
-    fontSize: FONT.body,
+    fontSize: 13,
     color: COLORS.onSurfaceVariant,
     marginBottom: SPACING.md,
   },
-  retryButton: {
-    marginTop: SPACING.sm,
-    minHeight: TOUCH.min,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 20,
+  reviewCountBadge: {
+    backgroundColor: COLORS.secondaryFixed,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
     borderRadius: RADIUS.full,
-    ...SHADOWS.md,
   },
-  retryButtonText: {
-    fontSize: FONT.body,
-    color: COLORS.onPrimary,
+  reviewCountText: {
+    fontSize: 13,
     fontWeight: '700',
-  },
-  scrollContent: {
-    paddingHorizontal: SPACING.margin,
-    paddingTop: Platform.OS === 'android' ? 16 : 8,
-    paddingBottom: 32,
-  },
-
-  // Thanh người dùng
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACING.lg,
-    gap: SPACING.sm,
-  },
-  profileRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    minHeight: TOUCH.min,
-    borderRadius: RADIUS.lg,
-  },
-  avatar: {
-    width: TOUCH.min,
-    height: TOUCH.min,
-    borderRadius: RADIUS.full,
-    borderWidth: 2,
-    borderColor: COLORS.primaryFixed,
+    color: COLORS.secondary,
   },
   avatarPlaceholder: {
     backgroundColor: COLORS.primaryFixed,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  greetingText: {
-    fontSize: FONT.label,
-    color: COLORS.onSurfaceVariant,
+  imagePlaceholder: {
+    backgroundColor: COLORS.surfaceContainerHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  userName: {
-    fontSize: FONT.bodyLg,
-    fontWeight: '700',
-    color: COLORS.onSurface,
+  scrollContent: {
+    paddingHorizontal: SPACING.margin,
+    paddingTop: Platform.OS === 'android' ? 16 : 8,
+    paddingBottom: SPACING.xxxl,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
-  topBadgesRow: {
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
+  },
+  profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.full,
+    borderWidth: 2,
+    borderColor: COLORS.primaryFixed,
+  },
+  greetingText: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+  },
+  userName: {
+    ...TYPOGRAPHY.section,
+    color: COLORS.onSurface,
+    flexShrink: 1,
   },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.secondaryFixed,
-    paddingHorizontal: 12,
-    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: RADIUS.full,
     gap: 4,
   },
   streakText: {
-    fontSize: FONT.body,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.onSecondaryFixed,
   },
-  xpBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.primaryFixed,
-    paddingHorizontal: 12,
-    minHeight: 36,
-    borderRadius: RADIUS.full,
-    gap: 4,
-  },
-  xpText: {
-    fontSize: FONT.body,
-    fontWeight: '700',
-    color: COLORS.onPrimaryFixedVariant,
-  },
-
-  // Nút chính "Học tiếp"
-  heroCard: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.xxl,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    ...SHADOWS.md,
-  },
-  heroTop: {
+  quickActions: { gap: SPACING.sm, marginBottom: SPACING.xxl },
+  actionRow: {
+    ...SURFACES.card,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
   },
-  heroEmojiBox: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.lg,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroEmoji: {
-    fontSize: 30,
-  },
-  heroTextCol: {
-    flex: 1,
-  },
-  heroLabel: {
-    fontSize: FONT.label,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    color: COLORS.onPrimaryContainer,
-  },
-  heroTitle: {
-    fontSize: FONT.title + 2,
-    fontWeight: '800',
-    color: COLORS.onPrimary,
-    marginTop: 2,
-  },
-  heroArrow: {
-    width: TOUCH.min,
-    height: TOUCH.min,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.onPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroProgress: {
-    marginTop: SPACING.md,
-    gap: 6,
-  },
-  heroBarTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    overflow: 'hidden',
-  },
-  heroBarFill: {
-    height: '100%',
-    borderRadius: 4,
-    backgroundColor: COLORS.secondaryFixed,
-  },
-  heroProgressText: {
-    fontSize: FONT.body,
-    color: COLORS.onPrimaryContainer,
-    fontWeight: '600',
-  },
-
-  // Hành động phụ (nút có viền rõ)
-  quickActionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  quickBtn: {
-    flex: 1,
-    minHeight: 72,
-    borderRadius: RADIUS.xl,
-    paddingHorizontal: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  quickBtnOutline: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    ...SHADOWS.sm,
-  },
-  quickBtnSoon: {
-    borderColor: COLORS.outlineVariant,
-    borderStyle: 'dashed',
-    backgroundColor: COLORS.disabledSurface,
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-  quickIconBox: {
-    width: TOUCH.min,
-    height: TOUCH.min,
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickTextCol: {
-    flex: 1,
-  },
-  quickTitle: {
-    fontSize: FONT.body + 1,
-    fontWeight: '700',
-    color: COLORS.onSurface,
-  },
-  quickSub: {
-    fontSize: FONT.label,
-    color: COLORS.onSurfaceVariant,
-    marginTop: 2,
-  },
-
-  // Tiến độ
+  actionRowText: { ...TYPOGRAPHY.body, color: COLORS.onSurface, fontWeight: '600', flex: 1 },
   progressCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
+    ...SURFACES.card,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    ...SHADOWS.sm,
   },
   progressHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: SPACING.md,
+    flexWrap: 'wrap',
     gap: SPACING.sm,
-  },
-  progressHeaderText: {
-    flex: 1,
-  },
-  roadmapTag: {
-    fontSize: FONT.label,
-    fontWeight: '700',
-    color: COLORS.primary,
-    letterSpacing: 0.5,
+    marginBottom: SPACING.md,
   },
   courseTitle: {
-    fontSize: FONT.title,
-    fontWeight: '700',
+    ...TYPOGRAPHY.section,
     color: COLORS.onSurface,
-    marginTop: 2,
-  },
-  levelBadge: {
-    backgroundColor: COLORS.primaryFixed,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  levelBadgeText: {
-    fontSize: FONT.label,
-    fontWeight: '700',
-    color: COLORS.onPrimaryFixedVariant,
-  },
-  progressVisualRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    gap: SPACING.md,
-  },
-  linearStatsCol: {
     flex: 1,
-    gap: SPACING.sm,
   },
-  statLine: {
-    gap: 4,
-  },
-  statLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  statLabel: {
-    fontSize: FONT.body,
-    color: COLORS.onSurfaceVariant,
-  },
-  statValue: {
-    fontSize: FONT.body,
-    fontWeight: '700',
-    color: COLORS.onSurface,
-  },
-  barTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.surfaceContainerHighest,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-
-  // Mục + carousel
+  progressPercent: { ...TYPOGRAPHY.section, color: COLORS.primary },
+  progressMeta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.lg, rowGap: SPACING.xs, marginTop: SPACING.md },
+  progressMetaText: { ...TYPOGRAPHY.caption, color: COLORS.onSurfaceVariant },
+  levelText: { ...TYPOGRAPHY.caption, color: COLORS.onSurfaceVariant, marginTop: SPACING.sm },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,
-    minHeight: TOUCH.min,
   },
   sectionTitle: {
-    flex: 1,
-    fontSize: FONT.title,
-    fontWeight: '700',
+    ...TYPOGRAPHY.section,
     color: COLORS.onSurface,
   },
-  sectionLinkBtn: {
-    minHeight: TOUCH.min,
-    paddingHorizontal: SPACING.md,
-    justifyContent: 'center',
-    borderRadius: RADIUS.full,
-  },
   sectionLink: {
-    fontSize: FONT.body,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     color: COLORS.primary,
   },
-  reviewCountBadge: {
-    backgroundColor: COLORS.secondaryFixed,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  reviewCountText: {
-    fontSize: FONT.body,
-    fontWeight: '700',
-    color: COLORS.secondary,
-  },
-  carouselSpacing: {
+  activeTopicCard: {
+    ...SURFACES.card,
+    padding: SPACING.lg,
     marginBottom: SPACING.lg,
-    overflow: 'visible',
+  },
+  activeTopicTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  topicIconLarge: {
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeTopicTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.onSurface,
+    marginTop: 2,
+  },
+  activeTopicCount: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    marginTop: 2,
   },
   signsCarousel: {
     paddingRight: SPACING.margin,
-    paddingVertical: SPACING.xs,
     gap: SPACING.md,
   },
   signCard: {
-    width: 150,
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.lg,
+    ...SURFACES.card,
+    width: 140,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    ...SHADOWS.sm,
   },
   signImageWrap: {
     width: '100%',
-    height: 100,
+    height: 95,
     position: 'relative',
   },
   signImage: {
     width: '100%',
     height: '100%',
-  },
-  imagePlaceholder: {
-    backgroundColor: COLORS.surfaceContainerHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   durationBadge: {
     position: 'absolute',
@@ -755,15 +465,15 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   durationText: {
-    fontSize: FONT.label,
+    fontSize: 10,
     color: '#fff',
     fontWeight: '600',
   },
   signCardContent: {
-    padding: SPACING.sm + 2,
+    padding: 8,
   },
   signWord: {
-    fontSize: FONT.body + 1,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.onSurface,
   },

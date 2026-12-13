@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, SURFACES, TYPOGRAPHY, TOUCH_TARGET, CONTENT_MAX_WIDTH } from '../constants/theme';
 import { feedback } from '../utils/feedback';
 import Confetti from '../components/Confetti';
 import { PopIn, Shake } from '../components/Motion';
@@ -412,7 +412,7 @@ export default function QuizScreen({ navigation, route }) {
           {topicFilter != null && (
             <View style={styles.filterRow}>
               <View style={styles.filterChip}>
-                <MaterialIcons name="folder-open" size={14} color={COLORS.onPrimary} />
+                <MaterialIcons name="folder-open" size={14} color={COLORS.onPrimaryContainer} />
                 <Text style={styles.filterChipText} numberOfLines={1}>
                   {routeTopicName || visibleQuizzes[0]?.topicName || 'Chủ đề đã chọn'}
                 </Text>
@@ -429,7 +429,7 @@ export default function QuizScreen({ navigation, route }) {
             </View>
             <View style={styles.quizCardBody}>
               <Text style={[styles.quizCardTitle, { color: COLORS.onPrimary }]}>Quiz ngẫu nhiên</Text>
-              <Text style={[styles.quizCardMeta, { color: COLORS.onPrimaryContainer }]}>
+              <Text style={[styles.quizCardMeta, { color: COLORS.primaryFixed }]}>
                 {QUESTION_COUNT} câu · đề mới mỗi lần, lưu vào lịch sử
               </Text>
             </View>
@@ -741,7 +741,7 @@ export default function QuizScreen({ navigation, route }) {
 
                 {isSubmitted && isCorrectOption && (
                   <PopIn style={styles.correctBanner}>
-                    <MaterialIcons name="check-circle" size={16} color={COLORS.onTertiary} />
+                    <MaterialIcons name="check-circle" size={16} color={COLORS.success} />
                     <Text style={styles.correctBannerText}>ĐÚNG! 🎉</Text>
                   </PopIn>
                 )}
@@ -775,7 +775,7 @@ export default function QuizScreen({ navigation, route }) {
                 <MaterialIcons
                   name={selectedOption?.isCorrect ? 'thumb-up' : 'info'}
                   size={20}
-                  color={selectedOption?.isCorrect ? COLORS.tertiaryContainer : COLORS.secondary}
+                  color={selectedOption?.isCorrect ? COLORS.success : COLORS.secondary}
                 />
                 <Text style={styles.feedbackHeading}>
                   {selectedOption?.isCorrect
@@ -820,16 +820,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: SPACING.sm,
   },
-  historyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    height: 36,
-    borderRadius: RADIUS.full,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-  },
+  historyBtn: {flexDirection:'row',alignItems:'center',gap:SPACING.xs,paddingHorizontal:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,borderWidth:1,borderColor:COLORS.outlineVariant,backgroundColor:COLORS.surfaceContainerLowest},
   historyBtnText: {
     fontSize: 13,
     fontWeight: '700',
@@ -854,7 +845,7 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.onPrimary,
+    color: COLORS.onPrimaryContainer,
     flexShrink: 1,
   },
   filterClear: {
@@ -907,12 +898,7 @@ const styles = StyleSheet.create({
   quizVideo: {
     marginBottom: SPACING.md,
   },
-  listContent: {
-    paddingHorizontal: SPACING.margin,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.xl * 2,
-    gap: SPACING.sm,
-  },
+  listContent: { width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',paddingHorizontal:SPACING.margin,paddingTop:SPACING.md,paddingBottom:SPACING.xxxl,gap:SPACING.md },
   listHeading: {
     fontSize: 20,
     fontWeight: '800',
@@ -954,7 +940,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   randomEmojiBox: {
-    backgroundColor: COLORS.primaryContainer,
+    backgroundColor: COLORS.inverseSurfaceRaised,
   },
   quizEmoji: {
     fontSize: 24,
@@ -1091,7 +1077,10 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SPACING.margin,
     paddingTop: SPACING.md,
-    paddingBottom: 90,
+    paddingBottom: SPACING.xxxl,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   videoPlayerBox: {
     width: '100%',
@@ -1101,102 +1090,55 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.inverseSurface,
     position: 'relative',
     marginBottom: SPACING.md,
-    ...SHADOWS.md,
   },
   videoImg: {
     width: '100%',
     height: '100%',
   },
-  speedPill: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-  },
-  greenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.tertiaryFixed,
-  },
-  speedPillText: {
-    fontSize: 12,
-    color: '#fff',
-    fontWeight: '600',
-  },
-  replayButton: {
-    position: 'absolute',
-    bottom: 10,
-    right: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.md,
-    ...SHADOWS.sm,
-  },
-  replayText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
   questionCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
+    ...SURFACES.card,
+    padding: SPACING.lg,
     marginBottom: SPACING.md,
-    ...SHADOWS.sm,
   },
   questionText: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...TYPOGRAPHY.section,
     color: COLORS.onSurface,
     lineHeight: 22,
   },
   hintText: {
-    fontSize: 14,
+    ...TYPOGRAPHY.caption,
     color: COLORS.onSurfaceVariant,
-    marginTop: 6,
+    flex: 1,
   },
   choicesCol: {
     gap: SPACING.sm,
   },
   choiceCard: {
+    ...SURFACES.card,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: TOUCH.min + 12,
-    padding: 14,
-    borderRadius: RADIUS.xl,
-    borderWidth: 1.5,
-    borderColor: COLORS.cardBorder,
-    ...SHADOWS.sm,
+    gap: SPACING.sm,
+    minHeight: 56,
+    padding: SPACING.md,
   },
   choiceCardDefault: {
     backgroundColor: COLORS.surfaceContainerLowest,
   },
   choiceCardCorrect: {
-    backgroundColor: COLORS.tertiaryFixed,
-    borderWidth: 1.5,
-    borderColor: COLORS.tertiaryContainer,
+    backgroundColor: COLORS.successContainer,
+    borderColor: COLORS.success,
   },
   choiceCardWrong: {
     backgroundColor: COLORS.errorContainer,
-    borderWidth: 1.5,
     borderColor: COLORS.error,
   },
   choiceLeftRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
+    flex: 1,
+    minWidth: 0,
   },
   choiceBadge: {
     width: 32,
@@ -1212,7 +1154,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.tertiaryContainer,
   },
   choiceBadgeWrong: {
-    backgroundColor: COLORS.error,
+    backgroundColor: COLORS.errorContainer,
   },
   choiceBadgeText: {
     fontSize: 14,
@@ -1220,9 +1162,10 @@ const styles = StyleSheet.create({
     color: COLORS.onSurface,
   },
   choiceText: {
-    fontSize: 15,
+    ...TYPOGRAPHY.body,
     fontWeight: '600',
     color: COLORS.onSurface,
+    flexShrink: 1,
   },
   choiceImage: {
     width: 96,
@@ -1244,21 +1187,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.tertiaryContainer,
+    backgroundColor: COLORS.successContainer,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.full,
   },
   correctBannerText: {
-    fontSize: 12,
+    ...TYPOGRAPHY.caption,
     fontWeight: '700',
-    color: COLORS.onTertiary,
+    color: COLORS.success,
   },
   wrongBanner: {
     padding: 4,
   },
   feedbackBanner: {
-    backgroundColor: COLORS.surfaceContainerLow,
+    backgroundColor: COLORS.primaryContainer,
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     marginTop: SPACING.md,
@@ -1275,21 +1218,16 @@ const styles = StyleSheet.create({
     color: COLORS.onSurface,
   },
   feedbackExplanation: {
-    fontSize: 14,
+    fontSize: 13,
     color: COLORS.onSurfaceVariant,
-    lineHeight: 21,
+    lineHeight: 18,
   },
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainerLowest,
     paddingHorizontal: SPACING.margin,
     paddingVertical: SPACING.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.surfaceContainerHigh,
-    ...SHADOWS.lg,
+    borderTopColor: COLORS.outlineVariant,
   },
   continueButton: {
     height: 52,
@@ -1311,6 +1249,9 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     alignItems: 'center',
     justifyContent: 'center',
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   trophyCircle: {
     width: 100,
@@ -1320,7 +1261,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.lg,
-    ...SHADOWS.md,
   },
   completeTitle: {
     fontSize: 22,
@@ -1334,13 +1274,11 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   resultCard: {
+    ...SURFACES.card,
     flexDirection: 'row',
     width: '100%',
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     marginVertical: SPACING.xl,
-    ...SHADOWS.sm,
   },
   resultCol: {
     flex: 1,

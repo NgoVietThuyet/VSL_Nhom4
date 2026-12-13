@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, SURFACES, TYPOGRAPHY, TOUCH_TARGET, CONTENT_MAX_WIDTH } from '../constants/theme';
 import Header from '../components/Header';
 import VideoPlayer from '../components/VideoPlayer';
 import { apiGetSignDetail, apiGetSignProgress, apiUpdateSignProgress, getAuthToken } from '../api/apiClient';
@@ -109,7 +109,7 @@ export default function SignDetailScreen({ route, navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <Header
-        title={sign.word}
+        title="Ký hiệu"
         showBack={true}
         onBack={() => navigation.goBack()}
         rightComponent={
@@ -137,7 +137,7 @@ export default function SignDetailScreen({ route, navigation }) {
           <View style={styles.tagRow}>
             {!!sign.topicName && (
               <View style={styles.tagPrimary}>
-                <MaterialIcons name="folder-open" size={14} color={COLORS.onPrimary} />
+                <MaterialIcons name="folder-open" size={14} color={COLORS.onPrimaryContainer} />
                 <Text style={styles.tagPrimaryText}>Chủ đề: {sign.topicName}</Text>
               </View>
             )}
@@ -152,7 +152,7 @@ export default function SignDetailScreen({ route, navigation }) {
 
           <View style={styles.titleAudioRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.signWordLarge}>{(sign.word || '').toUpperCase()}</Text>
+              <Text style={styles.signWordLarge}>{sign.word || ''}</Text>
             </View>
             <View style={[styles.statusPill, { backgroundColor: statusInfo.bg }]}>
               <MaterialIcons name={statusInfo.icon} size={14} color={statusInfo.color} />
@@ -279,24 +279,26 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SPACING.margin,
     paddingTop: SPACING.sm,
-    paddingBottom: 90,
+    paddingBottom: SPACING.xxxl,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   headerIconBtn: {
-    width: TOUCH.min,
-    height: TOUCH.min,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   wordInfoCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    ...SHADOWS.sm,
+    ...SURFACES.card,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xxl,
   },
   tagRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
     marginBottom: SPACING.sm,
   },
@@ -312,7 +314,7 @@ const styles = StyleSheet.create({
   tagPrimaryText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.onPrimary,
+    color: COLORS.onPrimaryContainer,
   },
   tagSecondary: {
     backgroundColor: COLORS.surfaceContainerHigh,
@@ -331,22 +333,21 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   signWordLarge: {
-    fontSize: 24,
-    fontWeight: '800',
+    ...TYPOGRAPHY.screenTitle,
     color: COLORS.onSurface,
     letterSpacing: 0.5,
   },
   sectionCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    ...SHADOWS.sm,
+    ...SURFACES.card,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xxl,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
   sectionTitle: {
@@ -365,9 +366,7 @@ const styles = StyleSheet.create({
   stepItemRow: {
     flexDirection: 'row',
     gap: SPACING.md,
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+    paddingVertical: SPACING.sm,
   },
   stepNumberBadge: {
     width: 28,
@@ -389,9 +388,8 @@ const styles = StyleSheet.create({
     color: COLORS.onSurface,
   },
   stepDetail: {
-    fontSize: 14,
+    ...TYPOGRAPHY.body,
     color: COLORS.onSurfaceVariant,
-    lineHeight: 20,
     marginTop: 2,
   },
   culturalCard: {
@@ -406,26 +404,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   culturalTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.onSecondaryFixed,
   },
   culturalText: {
-    fontSize: 14,
+    ...TYPOGRAPHY.body,
     color: COLORS.onSecondaryFixed,
-    lineHeight: 20,
   },
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainerLowest,
     paddingHorizontal: SPACING.margin,
     paddingVertical: SPACING.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.surfaceContainerHigh,
-    ...SHADOWS.lg,
+    borderTopColor: COLORS.outlineVariant,
   },
   actionRow: {
     flexDirection: 'row',
@@ -465,7 +457,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.md,
   },
   masterButtonDone: {
-    backgroundColor: COLORS.tertiaryContainer,
+    backgroundColor: COLORS.success,
   },
   masterText: {
     fontSize: 15,
@@ -504,7 +496,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.tertiaryContainer,
+    backgroundColor: COLORS.success,
     ...SHADOWS.md,
   },
   rewardText: {
