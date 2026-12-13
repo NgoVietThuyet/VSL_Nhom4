@@ -130,7 +130,7 @@ export default function AICameraScreen({ route, navigation }) {
       {!quiz && <View style={styles.tabs}>
         {MODES.map(value => <TouchableOpacity key={value} disabled={busy}
           onPress={() => { setMode(value); reset(); }} style={[styles.tab,mode===value && styles.selected]}>
-          <Text style={styles.text}>{MODE_TEXT[value]}</Text>
+          <Text style={styles.tabText}>{MODE_TEXT[value]}</Text>
         </TouchableOpacity>)}
       </View>}
       {LIVE && !quiz ? <LiveRecognizer target={sign?.word} pickTarget={mode==='practice'} active={focused} /> : <>
@@ -193,7 +193,8 @@ export default function AICameraScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   root:{flex:1,backgroundColor:COLORS.inverseSurface}, header:{minHeight:64,paddingHorizontal:SPACING.lg,flexDirection:'row',alignItems:'center'},
   headerBack:{zIndex:1},title:{...TYPOGRAPHY.title,color:COLORS.inverseOnSurface,position:'absolute',left:0,right:0,textAlign:'center',paddingHorizontal:96},text:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,flexShrink:1},link:{...TYPOGRAPHY.label,color:COLORS.primaryFixed,paddingVertical:SPACING.md},
-  tabs:{flexDirection:'row',paddingHorizontal:SPACING.md,gap:SPACING.sm},tab:{padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,backgroundColor:COLORS.inverseSurfaceRaised},selected:{backgroundColor:COLORS.primary},
+  tabs:{flexDirection:'row',paddingHorizontal:SPACING.lg,gap:SPACING.sm},tab:{flex:1,minWidth:0,padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,backgroundColor:COLORS.inverseSurfaceRaised,alignItems:'center',justifyContent:'center'},selected:{backgroundColor:COLORS.primary},
+  tabText:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,textAlign:'center'},
   target:{padding:12,gap:6},note:{...TYPOGRAPHY.caption,color:COLORS.primaryFixed,marginTop:SPACING.sm},camera:{flex:1,minHeight:320,marginHorizontal:SPACING.lg,marginTop:SPACING.lg,borderWidth:1,borderColor:COLORS.outlineVariant,borderRadius:RADIUS.lg,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
   permission:{padding:20,gap:16},countdown:{position:'absolute',fontSize:70,color:'#fff',fontWeight:'700'},
   feedback:{flexGrow:0,flexShrink:0,maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:SPACING.lg,flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:SPACING.sm},
