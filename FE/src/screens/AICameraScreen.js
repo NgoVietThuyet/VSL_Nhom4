@@ -6,6 +6,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS, SPACING, RADIUS, TOUCH_TARGET, TYPOGRAPHY } from '../constants/theme';
 import HandLandmarksSVG from '../components/HandLandmarksSVG';
+import LiveRecognizer from '../components/LiveRecognizer';
 import { apiGetRecognitionCapabilities, apiCreatePracticeSession, apiRecognizePhoto, apiAnswerQuiz, getAuthToken } from '../api/apiClient';
 
 const MESSAGES = {
@@ -16,6 +17,11 @@ const MESSAGES = {
   model_unavailable: 'Chưa có mô hình VSL. Hiện chỉ hiển thị các khớp bàn tay.',
   landmarker_unavailable: 'Dịch vụ chưa được cài mô hình phát hiện bàn tay.',
 };
+
+// Web nhận diện trực tiếp; câu hỏi camera trong Quiz vẫn dùng luồng chụp ảnh.
+const LIVE = Platform.OS === 'web';
+const MODES = ['explore', 'practice'];
+const MODE_TEXT = { explore: 'Nhận diện tự do', practice: 'Luyện theo mẫu' };
 
 // UUID usable in Expo Go without a native crypto dependency; only an idempotency key.
 function attemptId() {
@@ -31,7 +37,8 @@ export default function AICameraScreen({ route, navigation }) {
   const quiz = route.params?.quiz;
   const quizPending = useRef(null);
   const [quizAnswer, setQuizAnswer] = useState(null);
-  const [mode, setMode] = useState(signId ? 'practice' : 'explore');
+  const initialMode = () => (route.params?.quiz || signId ? 'practice' : 'explore');
+  const [mode, setMode] = useState(initialMode);
   const [permission, requestPermission] = useCameraPermissions();
   const focused = useIsFocused();
   const focusedRef = useRef(focused);
@@ -56,7 +63,7 @@ export default function AICameraScreen({ route, navigation }) {
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, []);
-  useEffect(() => { setMode(signId ? 'practice' : 'explore'); reset(); }, [signId]);
+  useEffect(() => { setMode(initialMode()); reset(); }, [signId]);
   useEffect(() => { if (!focused) setReady(false); }, [focused]);
 
   function reset() { retry.current = null; quizPending.current = null; setPhoto(null); setResult(null); setError(''); setQuizAnswer(null); }
@@ -121,11 +128,12 @@ export default function AICameraScreen({ route, navigation }) {
         <Text style={styles.title}>{quiz ? `Quiz · Câu ${quiz.index + 1}` : 'Luyện ký tự VSL'}</Text>
       </View>
       {!quiz && <View style={styles.tabs}>
-        {['explore','practice'].map(value => <TouchableOpacity key={value} disabled={busy}
+        {MODES.map(value => <TouchableOpacity key={value} disabled={busy}
           onPress={() => { setMode(value); reset(); }} style={[styles.tab,mode===value && styles.selected]}>
-          <Text style={styles.text}>{value==='explore' ? 'Nhận diện tự do' : 'Luyện theo mẫu'}</Text>
+          <Text style={styles.text}>{MODE_TEXT[value]}</Text>
         </TouchableOpacity>)}
       </View>}
+      {LIVE && !quiz ? <LiveRecognizer target={sign?.word} pickTarget={mode==='practice'} active={focused} /> : <>
       {mode==='practice' && <View style={styles.target}>
         <Text style={styles.text}>Mục tiêu: {sign?.word || 'Chưa chọn ký tự'}</Text>
         {!signId && <TouchableOpacity onPress={() => navigation.navigate('MainTabs', { screen:'Topics' })}><Text style={styles.link}>Chọn trong Chủ đề</Text></TouchableOpacity>}
@@ -177,6 +185,7 @@ export default function AICameraScreen({ route, navigation }) {
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.text}>Chụp và kiểm tra</Text>}
         </TouchableOpacity>}
       </View>
+      </>}
     </SafeAreaView>
   );
 }
@@ -185,8 +194,8 @@ const styles = StyleSheet.create({
   root:{flex:1,backgroundColor:COLORS.inverseSurface}, header:{padding:SPACING.lg,flexDirection:'row',gap:SPACING.lg,alignItems:'center'},
   title:{...TYPOGRAPHY.title,color:COLORS.inverseOnSurface},text:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,flexShrink:1},link:{...TYPOGRAPHY.label,color:COLORS.primaryFixed,paddingVertical:SPACING.md},
   tabs:{flexDirection:'row',paddingHorizontal:SPACING.md,gap:SPACING.sm},tab:{padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,backgroundColor:COLORS.inverseSurfaceRaised},selected:{backgroundColor:COLORS.primary},
-  target:{padding:12,gap:6},note:{...TYPOGRAPHY.caption,color:COLORS.primaryFixed,marginTop:SPACING.sm},camera:{flex:1,minHeight:180,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  target:{padding:12,gap:6},note:{...TYPOGRAPHY.caption,color:COLORS.primaryFixed,marginTop:SPACING.sm},camera:{flex:1,minHeight:320,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
   permission:{padding:20,gap:16},countdown:{position:'absolute',fontSize:70,color:'#fff',fontWeight:'700'},
-  feedback:{maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:SPACING.lg,flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:SPACING.sm},
+  feedback:{flexGrow:0,flexShrink:0,maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:SPACING.lg,flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:SPACING.sm},
   button:{backgroundColor:COLORS.primary,padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,justifyContent:'center',alignItems:'center'},
 });
