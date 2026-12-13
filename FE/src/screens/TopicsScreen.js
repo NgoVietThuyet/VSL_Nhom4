@@ -8,6 +8,7 @@ import {
   TextInput,
   RefreshControl,
   useWindowDimensions,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -133,7 +134,7 @@ export default function TopicsScreen({ navigation }) {
           {LEVEL_FILTERS.map((filter) => {
             const isActive = activeLevel === filter.value;
             return (
-              <Touchable
+              <Pressable
                 key={filter.label}
                 style={[styles.chip, isActive && styles.activeChip]}
                 onPress={() => setActiveLevel(filter.value)}
@@ -143,7 +144,7 @@ export default function TopicsScreen({ navigation }) {
                 <Text style={[styles.chipText, isActive && styles.activeChipText]}>
                   {filter.label}
                 </Text>
-              </Touchable>
+              </Pressable>
             );
           })}
         </ScrollView>

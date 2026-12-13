@@ -7,6 +7,7 @@ import {
   Image,
   Alert,
   RefreshControl,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -235,32 +236,38 @@ export default function TopicDetailScreen({ route, navigation }) {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabsScroller}
         >
-          <Touchable
+          <Pressable
             style={[styles.tabChip, activeTab === 'all' && styles.activeTabChip]}
             onPress={() => setActiveTab('all')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: activeTab === 'all' }}
           >
             <Text style={[styles.tabChipText, activeTab === 'all' && styles.activeTabChipText]}>
               Tất cả ({vocabList.length})
             </Text>
-          </Touchable>
+          </Pressable>
 
-          <Touchable
+          <Pressable
             style={[styles.tabChip, activeTab === 'single' && styles.activeTabChip]}
             onPress={() => setActiveTab('single')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: activeTab === 'single' }}
           >
             <Text style={[styles.tabChipText, activeTab === 'single' && styles.activeTabChipText]}>
               Ký hiệu đơn ({singleCount})
             </Text>
-          </Touchable>
+          </Pressable>
 
-          <Touchable
+          <Pressable
             style={[styles.tabChip, activeTab === 'phrases' && styles.activeTabChip]}
             onPress={() => setActiveTab('phrases')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: activeTab === 'phrases' }}
           >
             <Text style={[styles.tabChipText, activeTab === 'phrases' && styles.activeTabChipText]}>
               Câu giao tiếp ({phrasesCount})
             </Text>
-          </Touchable>
+          </Pressable>
         </ScrollView>
 
         {/* Vocabulary Sign Feed List */}
