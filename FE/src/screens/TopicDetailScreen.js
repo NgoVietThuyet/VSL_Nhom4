@@ -151,8 +151,7 @@ export default function TopicDetailScreen({ route, navigation }) {
                 onPress={() => navigation.navigate('SignDetail', { sign: vocabList[0] })}
                 activeOpacity={0.85}
               >
-                <MaterialIcons name="play-circle" size={20} color={COLORS.onPrimary} />
-                <Text style={styles.continueLearnText}>Tiếp tục học ngay</Text>
+                <Text style={styles.continueLearnText}>Tiếp tục</Text>
               </Touchable>
 
               <Touchable
@@ -160,7 +159,6 @@ export default function TopicDetailScreen({ route, navigation }) {
                 onPress={() => navigation.navigate('AICamera', { sign: vocabList[0] })}
                 disabled={!FEATURES.aiCamera}
               >
-                <MaterialIcons name="videocam" size={20} color={COLORS.primary} />
                 <Text style={styles.aiPracticeText}>
                   {FEATURES.aiCamera ? 'Luyện AI' : `Luyện AI · ${COMING_SOON_LABEL}`}
                 </Text>
@@ -170,7 +168,6 @@ export default function TopicDetailScreen({ route, navigation }) {
                 style={styles.aiPracticeBtn}
                 onPress={() => navigation.navigate('Quiz', { topicId, topicName: topic.title })}
               >
-                <MaterialIcons name="quiz" size={20} color={COLORS.primary} />
                 <Text style={styles.aiPracticeText}>Quiz</Text>
               </Touchable>
             </View>
@@ -296,7 +293,7 @@ export default function TopicDetailScreen({ route, navigation }) {
               </View>
 
               {/* Sign Details */}
-              <View style={styles.vocabInfoCol}>
+              <View style={styles.signTextCol}>
                 <View style={styles.vocabWordRow}>
                   <Text style={styles.vocabWord}>{item.word}</Text>
                 </View>
@@ -304,21 +301,15 @@ export default function TopicDetailScreen({ route, navigation }) {
                 <Text style={styles.vocabDesc} numberOfLines={1}>
                   {item.description}
                 </Text>
-
-                <View style={styles.vocabCardFooter}>
-                  <View />
-
-                  {/* AI Camera practice shortcut button (ẩn khi tính năng chưa bật) */}
-                  {FEATURES.aiCamera && (
-                    <Touchable
-                      style={styles.cameraPracticeMiniBtn}
-                      onPress={() => navigation.navigate('AICamera', { sign: item })}
-                    >
-                      <MaterialIcons name="center-focus-strong" size={18} color={COLORS.primary} />
-                    </Touchable>
-                  )}
-                </View>
               </View>
+              {FEATURES.aiCamera && (
+                <Touchable
+                  style={styles.cameraPracticeMiniBtn}
+                  onPress={() => navigation.navigate('AICamera', { sign: item })}
+                >
+                  <MaterialIcons name="center-focus-strong" size={18} color={COLORS.primary} />
+                </Touchable>
+              )}
             </Touchable>
           ))}
         </View>
@@ -551,6 +542,11 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
+  signTextCol: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: SPACING.xs,
+  },
   vocabWordRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -564,12 +560,6 @@ const styles = StyleSheet.create({
   vocabDesc: {
     fontSize: 12,
     color: COLORS.onSurfaceVariant,
-  },
-  vocabCardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
   },
   cameraPracticeMiniBtn: {
     width: TOUCH_TARGET,
