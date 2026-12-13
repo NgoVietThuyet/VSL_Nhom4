@@ -491,18 +491,23 @@ const styles = StyleSheet.create({
   },
   tabChip: {
     paddingHorizontal: 16,
-    paddingVertical: 11,
-    minHeight: 44,
+    minHeight: TOUCH_TARGET,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.surfaceContainerHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   activeTabChip: {
     backgroundColor: COLORS.primary,
   },
   tabChipText: {
     fontSize: 13,
+    lineHeight: 20,
     fontWeight: '600',
     color: COLORS.onSurfaceVariant,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   activeTabChipText: {
     color: COLORS.onPrimary,
