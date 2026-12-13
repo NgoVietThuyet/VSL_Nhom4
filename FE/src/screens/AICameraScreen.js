@@ -124,8 +124,8 @@ export default function AICameraScreen({ route, navigation }) {
     <SafeAreaView style={styles.root}>
       {focused && <StatusBar style="light" backgroundColor={COLORS.inverseSurface} />}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} disabled={!navigation.canGoBack()}><Text style={styles.link}>Quay lại</Text></TouchableOpacity>
-        <Text style={styles.title}>{quiz ? `Quiz · Câu ${quiz.index + 1}` : 'Luyện ký tự VSL'}</Text>
+        <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} disabled={!navigation.canGoBack()}><Text style={styles.link}>Quay lại</Text></TouchableOpacity>
+        <Text pointerEvents="none" style={styles.title}>{quiz ? `Quiz · Câu ${quiz.index + 1}` : 'Luyện ký tự VSL'}</Text>
       </View>
       {!quiz && <View style={styles.tabs}>
         {MODES.map(value => <TouchableOpacity key={value} disabled={busy}
@@ -191,10 +191,10 @@ export default function AICameraScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  root:{flex:1,backgroundColor:COLORS.inverseSurface}, header:{padding:SPACING.lg,flexDirection:'row',gap:SPACING.lg,alignItems:'center'},
-  title:{...TYPOGRAPHY.title,color:COLORS.inverseOnSurface},text:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,flexShrink:1},link:{...TYPOGRAPHY.label,color:COLORS.primaryFixed,paddingVertical:SPACING.md},
+  root:{flex:1,backgroundColor:COLORS.inverseSurface}, header:{minHeight:64,paddingHorizontal:SPACING.lg,flexDirection:'row',alignItems:'center'},
+  headerBack:{zIndex:1},title:{...TYPOGRAPHY.title,color:COLORS.inverseOnSurface,position:'absolute',left:0,right:0,textAlign:'center',paddingHorizontal:96},text:{...TYPOGRAPHY.body,color:COLORS.inverseOnSurface,flexShrink:1},link:{...TYPOGRAPHY.label,color:COLORS.primaryFixed,paddingVertical:SPACING.md},
   tabs:{flexDirection:'row',paddingHorizontal:SPACING.md,gap:SPACING.sm},tab:{padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,backgroundColor:COLORS.inverseSurfaceRaised},selected:{backgroundColor:COLORS.primary},
-  target:{padding:12,gap:6},note:{...TYPOGRAPHY.caption,color:COLORS.primaryFixed,marginTop:SPACING.sm},camera:{flex:1,minHeight:320,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  target:{padding:12,gap:6},note:{...TYPOGRAPHY.caption,color:COLORS.primaryFixed,marginTop:SPACING.sm},camera:{flex:1,minHeight:320,marginHorizontal:SPACING.lg,marginTop:SPACING.lg,borderWidth:1,borderColor:COLORS.outlineVariant,borderRadius:RADIUS.lg,backgroundColor:'#000',alignItems:'center',justifyContent:'center',overflow:'hidden'},
   permission:{padding:20,gap:16},countdown:{position:'absolute',fontSize:70,color:'#fff',fontWeight:'700'},
   feedback:{flexGrow:0,flexShrink:0,maxHeight:170,padding:14},error:{color:'#ffb4ab',marginBottom:8},actions:{padding:SPACING.lg,flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:SPACING.sm},
   button:{backgroundColor:COLORS.primary,padding:SPACING.md,minHeight:TOUCH_TARGET,borderRadius:RADIUS.md,justifyContent:'center',alignItems:'center'},
