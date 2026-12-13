@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SURFACES,  TOUCH_TARGET, CONTENT_MAX_WIDTH } from '../constants/theme';
 import Header from '../components/Header';
 import Touchable from '../components/Touchable';
 import { apiUpdateProfile, apiChangePassword, getCurrentUser } from '../api/apiClient';
@@ -223,6 +223,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     paddingHorizontal: SPACING.margin,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.xl * 2,
@@ -265,11 +268,9 @@ const styles = StyleSheet.create({
     color: COLORS.onSurfaceVariant,
   },
   card: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
+    ...SURFACES.card,
+    padding: SPACING.lg,
     gap: SPACING.sm,
-    ...SHADOWS.sm,
   },
   cardTitleRow: {
     flexDirection: 'row',
@@ -302,7 +303,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.surfaceContainerLow,
     paddingHorizontal: SPACING.md,
-    height: 48,
+    minHeight: 56,
   },
   inputIcon: {
     marginRight: 8,
@@ -311,6 +312,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     color: COLORS.onSurface,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   readonly: {
     color: COLORS.onSurfaceVariant,

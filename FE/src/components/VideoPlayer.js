@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH, FONT } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, TYPOGRAPHY, TOUCH_TARGET } from '../constants/theme';
 import Touchable from './Touchable';
 
 const SPEEDS = [1.0, 0.75, 0.5];
@@ -90,7 +90,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: COLORS.inverseSurface,
     marginBottom: SPACING.sm,
-    ...SHADOWS.md,
   },
   fill: {
     width: '100%',
@@ -108,34 +107,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    backgroundColor: COLORS.inverseSurface,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
     borderRadius: RADIUS.full,
   },
   noVideoText: {
-    fontSize: 12,
-    color: '#fff',
+    ...TYPOGRAPHY.caption,
+    color: COLORS.inverseOnSurface,
     fontWeight: '600',
   },
   controlsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
   },
   controlChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
+    minHeight: TOUCH_TARGET,
     backgroundColor: COLORS.surfaceContainer,
-    paddingHorizontal: 14,
-    minHeight: TOUCH.min,
+    paddingHorizontal: 12,
+    paddingVertical: SPACING.sm,
     borderRadius: RADIUS.full,
   },
   controlChipActive: {
     backgroundColor: COLORS.primary,
   },
   controlText: {
-    fontSize: FONT.body,
+    ...TYPOGRAPHY.label,
     fontWeight: '600',
     color: COLORS.primary,
   },

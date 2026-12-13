@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, SURFACES, TYPOGRAPHY, TOUCH_TARGET, CONTENT_MAX_WIDTH } from '../constants/theme';
 import { apiGetTopicSigns, apiGetTopicLessons } from '../api/apiClient';
 import { mapSign, mapLesson } from '../api/mappers';
 import Header from '../components/Header';
@@ -83,7 +83,7 @@ export default function TopicDetailScreen({ route, navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <Header
-        title={topic.number ? `Chủ đề ${topic.number}: ${topic.title}` : topic.title}
+        title="Chủ đề"
         showBack={true}
         onBack={() => navigation.goBack()}
         rightComponent={
@@ -112,7 +112,7 @@ export default function TopicDetailScreen({ route, navigation }) {
         <View style={styles.headerCard}>
           <View style={styles.topicMetaRow}>
             <View style={styles.topicEmojiWrap}>
-              <Text style={{ fontSize: 32 }}>{topic.emoji}</Text>
+              <MaterialIcons name="sign-language" size={28} color={COLORS.primary} />
             </View>
             <View style={{ flex: 1 }}>
               {!!topic.level && <Text style={styles.headerCardCategory}>{topic.level}</Text>}
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   lessonIndex: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.primary,
     textTransform: 'uppercase',
@@ -368,21 +368,22 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SPACING.margin,
     paddingTop: SPACING.sm,
-    paddingBottom: 40,
+    paddingBottom: SPACING.xxxl,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   infoIconBtn: {
-    width: TOUCH.min,
-    height: TOUCH.min,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
+    ...SURFACES.card,
     padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    ...SHADOWS.sm,
+    marginBottom: SPACING.xxl,
   },
   topicMetaRow: {
     flexDirection: 'row',
@@ -399,21 +400,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerCardCategory: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...TYPOGRAPHY.caption,
     color: COLORS.primary,
-    textTransform: 'uppercase',
   },
   headerCardTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    ...TYPOGRAPHY.title,
     color: COLORS.onSurface,
     marginTop: 2,
   },
   progressBox: {
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
     gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
@@ -428,23 +423,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   progressLabelText: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...TYPOGRAPHY.label,
     color: COLORS.onSurface,
-  },
-  streakHotBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.secondaryFixed,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: RADIUS.full,
-    gap: 2,
-  },
-  streakHotText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.onSecondaryFixed,
   },
   progressPercentText: {
     fontSize: 16,
@@ -470,12 +450,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.onSurfaceVariant,
   },
-  progressRemainingText: {
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-  },
   actionButtonsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
   },
   continueLearnBtn: {
@@ -516,7 +493,8 @@ const styles = StyleSheet.create({
   },
   tabChip: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 11,
+    minHeight: 44,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.surfaceContainerHigh,
   },
@@ -524,7 +502,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   tabChipText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.onSurfaceVariant,
   },
@@ -535,13 +513,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   vocabItemCard: {
+    ...SURFACES.card,
     flexDirection: 'row',
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.sm,
+    padding: SPACING.md,
     gap: SPACING.md,
     alignItems: 'center',
-    ...SHADOWS.sm,
   },
   thumbBox: {
     width: 80,
@@ -567,7 +543,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   thumbDurationText: {
-    fontSize: 12,
+    fontSize: 9,
     fontWeight: '700',
     color: '#fff',
   },
@@ -595,23 +571,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 4,
   },
-  masteredTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.tertiaryFixed,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: RADIUS.full,
-    gap: 4,
-  },
-  masteredTagText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.onTertiaryFixed,
-  },
   cameraPracticeMiniBtn: {
-    width: TOUCH.min,
-    height: TOUCH.min,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.surfaceContainer,
     alignItems: 'center',

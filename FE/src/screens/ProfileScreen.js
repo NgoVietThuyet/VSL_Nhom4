@@ -9,11 +9,12 @@ import {
   RefreshControl,
   Platform,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, SHADOWS, TOUCH } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, SURFACES, TYPOGRAPHY, TOUCH_TARGET, CONTENT_MAX_WIDTH } from '../constants/theme';
 import { apiGetMe, apiGetDashboard, apiGetAchievements, clearAuth, getCurrentUser } from '../api/apiClient';
 import { pickAndUploadAvatar } from '../utils/avatar';
 import { setHapticsEnabled, isHapticsEnabled, feedback } from '../utils/feedback';
@@ -31,6 +32,8 @@ import { resetToLogin } from '../navigation/navigationRef';
 import { confirmAction } from '../utils/notify';
 
 export default function ProfileScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const tileWidth = width >= 700 ? '48%' : '100%';
   const [profile, setProfile] = useState(getCurrentUser());
   const [courseOverview, setCourseOverview] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,7 +108,7 @@ export default function ProfileScreen({ navigation }) {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Hồ Sơ & Thành Tích</Text>
+        <Text style={styles.headerTitle}>Hồ sơ</Text>
         <Touchable
           style={styles.settingsBtn}
           onPress={() => navigation.navigate('EditProfile')}
@@ -168,7 +171,7 @@ export default function ProfileScreen({ navigation }) {
           {/* Gamified Level & XP Progress Track */}
           <View style={styles.xpCard}>
             <View style={styles.xpHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, flexWrap: 'wrap' }}>
                 <MaterialIcons name="military-tech" size={18} color={COLORS.secondaryContainer} />
                 <Text style={styles.xpLevelTitle}>
                   Cấp độ {userLevel}{levelProgress?.levelTitle ? `: ${levelProgress.levelTitle}` : ''}
@@ -206,12 +209,11 @@ export default function ProfileScreen({ navigation }) {
         {/* Learning Stats Bento Grid (4 Tiles) */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionHeading}>Chỉ số rèn luyện</Text>
-          <Text style={styles.updatedTodayText}>Cập nhật hôm nay</Text>
         </View>
 
         <View style={styles.bentoGrid}>
           {/* Tile 1: Streak */}
-          <View style={styles.bentoTile}>
+          <View style={[styles.bentoTile, { width: tileWidth }]}>
             <View style={[styles.tileIconCircle, { backgroundColor: COLORS.secondaryFixed }]}>
               <MaterialIcons name="local-fire-department" size={22} color={COLORS.secondary} />
             </View>
@@ -220,7 +222,7 @@ export default function ProfileScreen({ navigation }) {
           </View>
 
           {/* Tile 2: Mastered Signs */}
-          <View style={styles.bentoTile}>
+          <View style={[styles.bentoTile, { width: tileWidth }]}>
             <View style={[styles.tileIconCircle, { backgroundColor: COLORS.primaryFixed }]}>
               <MaterialIcons name="front-hand" size={22} color={COLORS.primary} />
             </View>
@@ -230,7 +232,7 @@ export default function ProfileScreen({ navigation }) {
 
           {/* Tile 3: AI Camera (khi bật) hoặc số bộ đề Quiz đã đạt */}
           {FEATURES.aiCamera ? (
-            <View style={styles.bentoTile}>
+            <View style={[styles.bentoTile, { width: tileWidth }]}>
               <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
                 <MaterialIcons name="neurology" size={22} color={COLORS.tertiary} />
               </View>
@@ -238,7 +240,7 @@ export default function ProfileScreen({ navigation }) {
               <Text style={styles.tileLabel}>Độ chuẩn AI khớp</Text>
             </View>
           ) : (
-            <View style={styles.bentoTile}>
+            <View style={[styles.bentoTile, { width: tileWidth }]}>
               <View style={[styles.tileIconCircle, { backgroundColor: COLORS.tertiaryFixed }]}>
                 <MaterialIcons name="task-alt" size={22} color={COLORS.tertiary} />
               </View>
@@ -248,7 +250,7 @@ export default function ProfileScreen({ navigation }) {
           )}
 
           {/* Tile 4: Total XP */}
-          <View style={styles.bentoTile}>
+          <View style={[styles.bentoTile, { width: tileWidth }]}>
             <View style={[styles.tileIconCircle, { backgroundColor: COLORS.surfaceContainerHigh }]}>
               <MaterialIcons name="military-tech" size={22} color={COLORS.secondaryContainer} />
             </View>
@@ -293,7 +295,7 @@ export default function ProfileScreen({ navigation }) {
 
         {/* Preferences & Settings */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeading}>Cài đặt tiện ích</Text>
+          <Text style={styles.sectionHeading}>Cài đặt</Text>
         </View>
 
         <View style={styles.settingsCard}>
@@ -313,12 +315,15 @@ export default function ProfileScreen({ navigation }) {
                   <Text style={styles.settingLabel}>Rung phản hồi</Text>
                   <Text style={styles.settingSub}>Rung khi trả lời đúng/sai và khi hoàn thành bài</Text>
                 </View>
+                <View style={styles.settingControl}>
                 <Switch
                   value={hapticFeedback}
+                  accessibilityLabel="Rung phản hồi"
                   onValueChange={toggleHaptics}
                   trackColor={{ false: COLORS.surfaceContainerHigh, true: COLORS.primaryFixed }}
                   thumbColor={hapticFeedback ? COLORS.primary : '#fff'}
                 />
+                </View>
               </View>
             </>
           )}
@@ -341,15 +346,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginBottom: SPACING.lg,
   },
-  badgeTile: {
-    width: '48%',
-    flexGrow: 1,
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    gap: 4,
-    ...SHADOWS.sm,
-  },
+  badgeTile: { ...SURFACES.card, width:'48%', padding:SPACING.md, gap:SPACING.sm },
   badgeTileLocked: {
     backgroundColor: COLORS.surfaceContainerLow,
   },
@@ -362,7 +359,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   badgeIconEarned: {
-    backgroundColor: COLORS.tertiaryContainer,
+    backgroundColor: COLORS.success,
   },
   badgeIconLocked: {
     backgroundColor: COLORS.surfaceContainerHigh,
@@ -404,20 +401,21 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   header: {
-    height: 56,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.margin,
+    paddingVertical: SPACING.xs,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    ...TYPOGRAPHY.screenTitle,
     color: COLORS.onSurface,
+    flex: 1,
   },
   settingsBtn: {
-    width: TOUCH.min,
-    height: TOUCH.min,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.surfaceContainerLow,
     alignItems: 'center',
@@ -426,18 +424,19 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SPACING.margin,
     paddingTop: 8,
-    paddingBottom: 40,
+    paddingBottom: SPACING.xxxl,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   userCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
+    ...SURFACES.card,
     padding: SPACING.lg,
-    marginBottom: SPACING.lg,
-    ...SHADOWS.sm,
+    marginBottom: SPACING.xxl,
   },
   userRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: SPACING.md,
     marginBottom: SPACING.md,
   },
@@ -448,16 +447,14 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: RADIUS.full,
-    borderWidth: 2,
-    borderColor: COLORS.primaryFixed,
   },
   editAvatarMini: {
     position: 'absolute',
     bottom: 0,
     right: 0,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 28,
+    height: 28,
+    borderRadius: RADIUS.full,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -469,30 +466,32 @@ const styles = StyleSheet.create({
   },
   roleText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
+    fontWeight: '600',
+    color: COLORS.onSurfaceVariant,
+    marginTop: 4,
   },
   userNameText: {
-    fontSize: 18,
-    fontWeight: '800',
+    ...TYPOGRAPHY.section,
     color: COLORS.onSurface,
     marginTop: 2,
   },
   userEmailText: {
-    fontSize: 12,
+    fontSize: 14,
     color: COLORS.onSurfaceVariant,
-    marginTop: 1,
+    marginTop: 2,
   },
   xpCard: {
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.outlineVariant,
+    paddingTop: SPACING.md,
     gap: SPACING.sm,
   },
   xpHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
   },
   xpLevelTitle: {
     fontSize: 14,
@@ -500,9 +499,9 @@ const styles = StyleSheet.create({
     color: COLORS.onSurface,
   },
   xpFractionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.onSurfaceVariant,
   },
   xpTrack: {
     height: 8,
@@ -515,15 +514,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: COLORS.primary,
   },
-  xpFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  xpNextLevelText: {
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-  },
+  xpFooterRow: { flexDirection:'row', flexWrap:'wrap', alignItems:'center', gap:SPACING.sm, justifyContent:'space-between' },
+  xpNextLevelText: { ...TYPOGRAPHY.caption, color:COLORS.onSurfaceVariant, flexShrink:1 },
   xpRankText: {
     fontSize: 12,
     fontWeight: '700',
@@ -533,11 +525,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
     marginBottom: SPACING.sm,
   },
   sectionHeading: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...TYPOGRAPHY.section,
     color: COLORS.onSurface,
   },
   updatedTodayText: {
@@ -552,12 +545,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   bentoTile: {
-    width: '48.5%',
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
+    ...SURFACES.card,
     padding: SPACING.md,
     gap: 4,
-    ...SHADOWS.sm,
   },
   tileIconCircle: {
     width: 40,
@@ -569,11 +559,11 @@ const styles = StyleSheet.create({
   },
   tileBigNumber: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     color: COLORS.onSurface,
   },
   tileLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.onSurfaceVariant,
   },
   tileSubNote: {
@@ -581,86 +571,43 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  achievementsCol: {
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  achCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    gap: SPACING.md,
-    ...SHADOWS.sm,
-  },
-  achIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  achTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.onSurface,
-  },
   achDesc: {
-    fontSize: 12,
+    ...TYPOGRAPHY.body,
     color: COLORS.onSurfaceVariant,
     marginTop: 2,
   },
-  achUnlockedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.tertiaryFixed,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-    gap: 2,
-  },
-  achUnlockedDate: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.onTertiaryFixed,
-  },
-  achProgressText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.outline,
-  },
   settingsCard: {
-    backgroundColor: COLORS.surfaceContainerLowest,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-    ...SHADOWS.sm,
+    ...SURFACES.card,
+    paddingHorizontal: SPACING.lg,
+    marginBottom: SPACING.xxl,
   },
   settingItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingVertical: SPACING.lg,
+    minHeight: 80,
   },
   settingTextCol: {
     flex: 1,
     paddingRight: SPACING.md,
+    justifyContent: 'center',
+    gap: SPACING.xs,
   },
+  settingControl: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   settingLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...TYPOGRAPHY.label,
+    includeFontPadding: false,
     color: COLORS.onSurface,
   },
   settingSub: {
-    fontSize: 12,
+    ...TYPOGRAPHY.caption,
+    includeFontPadding: false,
     color: COLORS.onSurfaceVariant,
-    marginTop: 2,
   },
   settingDivider: {
     height: 1,
     backgroundColor: COLORS.surfaceContainerHigh,
-    marginVertical: 8,
   },
   logoutButton: {
     height: 48,

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS, TOUCH } from '../constants/theme';
+import { COLORS, SPACING, RADIUS, TYPOGRAPHY, TOUCH_TARGET } from '../constants/theme';
 import Touchable from './Touchable';
 
 export default function Header({
@@ -49,30 +49,31 @@ export default function Header({
 
 const styles = StyleSheet.create({
   container: {
-    height: 60,
+    minHeight: 60,
     backgroundColor: COLORS.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.margin,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.surfaceContainerHigh,
+    borderBottomColor: COLORS.outlineVariant,
+    paddingVertical: SPACING.xs,
   },
   leftRow: {
-    width: 44,
+    width: TOUCH_TARGET,
     alignItems: 'flex-start',
   },
   backButton: {
-    width: TOUCH.min,
-    height: TOUCH.min,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.surfaceContainerLow,
   },
   logoBadge: {
-    width: 36,
-    height: 36,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
@@ -82,20 +83,21 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...TYPOGRAPHY.section,
     color: COLORS.onSurface,
+    textAlign: 'center',
   },
   subtitle: {
-    fontSize: 12,
+    ...TYPOGRAPHY.caption,
     color: COLORS.onSurfaceVariant,
     marginTop: 2,
+    textAlign: 'center',
   },
   rightRow: {
-    width: 44,
+    width: TOUCH_TARGET,
     alignItems: 'flex-end',
   },
 });
