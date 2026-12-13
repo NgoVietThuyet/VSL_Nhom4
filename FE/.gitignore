@@ -88,3 +88,6 @@ logs/
 *.pid.lock
 .eslintcache
 .turbo/
+
+# Model nhận diện chữ cái (45MB, checkpoint không có license): tạo bằng AI/tools/export_alphabet_onnx.py
+public/models/vsl_alphabet.onnx
