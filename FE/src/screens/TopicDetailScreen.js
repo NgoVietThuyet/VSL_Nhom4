@@ -143,17 +143,9 @@ export default function TopicDetailScreen({ route, navigation }) {
             </View>
           )}
 
-          {/* Quick Action Dual Buttons */}
+          {/* Quick actions */}
           {vocabList.length > 0 && (
             <View style={styles.actionButtonsRow}>
-              <Touchable
-                style={styles.continueLearnBtn}
-                onPress={() => navigation.navigate('SignDetail', { sign: vocabList[0] })}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.continueLearnText}>Tiếp tục</Text>
-              </Touchable>
-
               <Touchable
                 style={styles.aiPracticeBtn}
                 onPress={() => navigation.navigate('AICamera', { sign: vocabList[0] })}
@@ -162,6 +154,14 @@ export default function TopicDetailScreen({ route, navigation }) {
                 <Text style={styles.aiPracticeText}>
                   {FEATURES.aiCamera ? 'Luyện AI' : `Luyện AI · ${COMING_SOON_LABEL}`}
                 </Text>
+              </Touchable>
+
+              <Touchable
+                style={styles.continueLearnBtn}
+                onPress={() => navigation.navigate('SignDetail', { sign: vocabList[0] })}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.continueLearnText}>Tiếp tục</Text>
               </Touchable>
 
               <Touchable
@@ -443,12 +443,14 @@ const styles = StyleSheet.create({
   },
   actionButtonsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: SPACING.sm,
   },
   continueLearnBtn: {
-    flex: 3,
-    height: 48,
+    flex: 1,
+    flexBasis: 0,
+    minHeight: 48,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.sm,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.primary,
     flexDirection: 'row',
@@ -461,10 +463,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.onPrimary,
+    textAlign: 'center',
   },
   aiPracticeBtn: {
-    flex: 2,
-    height: 48,
+    flex: 1,
+    flexBasis: 0,
+    minHeight: 48,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.sm,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.surfaceContainer,
     flexDirection: 'row',
@@ -476,6 +482,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.primary,
+    textAlign: 'center',
   },
   tabsScroller: {
     gap: SPACING.sm,
